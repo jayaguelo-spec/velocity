@@ -7,6 +7,11 @@
  * so a fresh clone still boots (it will simply use the sample values).
  */
 
+/** The project folder itself, and the private folders above htdocs. */
+define('APP_ROOT', dirname(__DIR__));
+define('APP_PRIVATE_DIR', dirname(APP_ROOT, 2) . DIRECTORY_SEPARATOR . 'velocity_config');
+define('APP_LOG_DIR', dirname(APP_ROOT, 2) . DIRECTORY_SEPARATOR . 'velocity_logs');
+
 function app_config(): array
 {
     static $config = null;
@@ -14,9 +19,8 @@ function app_config(): array
         return $config;
     }
 
-    // dirname(__DIR__, 2) = C:\xampp   (two levels above the project folder)
-    $outside = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'velocity_config' . DIRECTORY_SEPARATOR . 'config.php';
-    $inside  = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config.php';
+    $outside = APP_PRIVATE_DIR . DIRECTORY_SEPARATOR . 'config.php';
+    $inside  = APP_ROOT . DIRECTORY_SEPARATOR . 'config.php';
 
     if (is_file($outside)) {
         $config = require $outside;
@@ -24,7 +28,7 @@ function app_config(): array
         // Development fallback only — this path is listed in .gitignore.
         $config = require $inside;
     } else {
-        $config = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config.sample.php';
+        $config = require APP_ROOT . DIRECTORY_SEPARATOR . 'config.sample.php';
     }
 
     date_default_timezone_set($config['app']['timezone'] ?? 'Asia/Manila');

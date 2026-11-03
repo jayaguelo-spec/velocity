@@ -13,10 +13,18 @@ require_once __DIR__ . '/config_loader.php';
 require_once __DIR__ . '/seed.php';
 require_once __DIR__ . '/log.php';
 require_once __DIR__ . '/crypto.php';
+require_once __DIR__ . '/validate.php';
 require_once __DIR__ . '/db.php';
 
 $SEED   = seed_params();
 $CONFIG = app_config();
+
+/* ----------------------------------------------------------------
+ * 0. Errors are logged, never printed (protection 10).
+ * ---------------------------------------------------------------- */
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+ini_set('error_log', APP_LOG_DIR . DIRECTORY_SEPARATOR . 'php_error.log');
 
 /* ----------------------------------------------------------------
  * 1. Security headers — protection 12

@@ -63,7 +63,7 @@ try {
     // Protection 10: the visitor never sees a database error.
     error_log('[DB] ' . $e->getMessage());
 
-    $logDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'velocity_logs';
+    $logDir = APP_LOG_DIR;
     if (is_dir($logDir) && is_writable($logDir)) {
         file_put_contents(
             $logDir . DIRECTORY_SEPARATOR . 'errors.log',

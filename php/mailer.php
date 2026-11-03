@@ -17,7 +17,7 @@ require_once __DIR__ . '/config_loader.php';
 /** Where the development copies of every message are kept (outside htdocs). */
 function mail_log_path(): string
 {
-    return dirname(dirname(__DIR__)) . DIRECTORY_SEPARATOR . 'velocity_logs' . DIRECTORY_SEPARATOR . 'mail.log';
+    return APP_LOG_DIR . DIRECTORY_SEPARATOR . 'mail.log';
 }
 
 function mail_debug(string $line): void

@@ -1,0 +1,321 @@
+/* ---------------------------------------------------------------
+   auth.css — every auth page (register, verify, privacy, log-in)
+   Section 15: all styles live in css/, never inline in a page.
+   --------------------------------------------------------------- */
+
+:root {
+    --navy-900: #061424;
+    --navy-800: #0a1f33;
+    --navy-700: #0e2942;
+    --line: rgba(96, 178, 240, 0.28);
+    --cyan: #3fd6ff;
+    --blue: #1b8cff;
+    --text: #e8f3ff;
+    --muted: #9db6cf;
+    --danger: #ff6b6b;
+    --ok: #35d08b;
+    --warn: #ffbf5e;
+    --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+
+body.auth-page {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif;
+    color: var(--text);
+    background: var(--navy-900);
+    display: flex;
+    flex-direction: column;
+}
+
+/* ---------- section 3.1: system name above the header ---------- */
+.site-name-bar {
+    background: #04101d;
+    border-bottom: 1px solid rgba(96, 178, 240, 0.16);
+    text-align: center;
+    padding: 7px 16px;
+    font-size: 12.5px;
+    letter-spacing: 2.4px;
+    text-transform: uppercase;
+    color: #7fb6df;
+}
+
+.site-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 28px;
+    background: rgba(6, 20, 36, 0.92);
+    border-bottom: 1px solid var(--line);
+    position: relative;
+    z-index: 5;
+}
+
+.site-header .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 17px;
+}
+
+.site-header .brand svg { width: 30px; height: 26px; }
+.site-header .brand .accent { color: var(--cyan); }
+
+/* section 3.2: the links sit in the upper-right corner */
+.site-nav {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+}
+
+.site-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 7px 12px;
+    border-radius: 8px;
+    transition: 0.18s;
+}
+
+.site-nav a:hover { color: #fff; background: rgba(63, 214, 255, 0.12); }
+.site-nav a.is-active { color: #fff; background: rgba(63, 214, 255, 0.18); }
+.site-nav .sep { color: #34506b; }
+
+/* ---------- page shell ---------- */
+.auth-main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr minmax(360px, 640px);
+    gap: 48px;
+    align-items: center;
+    padding: 44px 48px 56px;
+    background:
+        linear-gradient(180deg, rgba(3, 9, 18, 0.9), rgba(4, 16, 30, 0.96)),
+        url('../images/cyclists_bg.jpg') center/cover no-repeat fixed;
+}
+
+.auth-main.is-single { grid-template-columns: minmax(320px, 860px); justify-content: center; }
+
+.auth-hero h1 {
+    font-size: clamp(34px, 3.6vw, 52px);
+    line-height: 1.05;
+    margin: 0 0 14px;
+    letter-spacing: -1.2px;
+}
+
+.auth-hero h1 span { color: var(--cyan); }
+.auth-hero p { color: var(--muted); font-size: 15.5px; max-width: 460px; line-height: 1.65; }
+
+.auth-hero ul { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 14px; }
+.auth-hero li { display: flex; gap: 12px; align-items: flex-start; color: #cfe4f7; font-size: 14px; }
+.auth-hero li i { color: var(--cyan); margin-top: 3px; }
+
+/* ---------- the card ---------- */
+.card {
+    background: linear-gradient(160deg, rgba(11, 30, 52, 0.94), rgba(6, 18, 34, 0.96));
+    border: 1.5px solid rgba(70, 175, 240, 0.42);
+    border-radius: 20px;
+    padding: 30px 32px 26px;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(14px);
+}
+
+.card h2 { margin: 0 0 6px; font-size: 25px; letter-spacing: -0.4px; }
+.card .card-sub { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+
+/* width helpers — keeps inline styles out of the pages (section 15) */
+.card.narrow { max-width: 520px; margin: 0 auto; }
+.card.wide { max-width: 900px; margin: 0 auto; }
+.resend-form { margin-top: 14px; }
+.code-field { margin-bottom: 16px; }
+.text-danger { color: var(--danger); }
+
+/* ---------- section 3.3: label above the input ---------- */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field.full { grid-column: 1 / -1; }
+
+.field label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #c8ddf1;
+    letter-spacing: 0.2px;
+}
+
+.field label .req { color: var(--danger); margin-left: 3px; }
+.field label .opt { color: var(--danger); font-weight: 500; font-size: 11.5px; margin-left: 6px; text-transform: lowercase; }
+
+.field input,
+.field select,
+.field textarea {
+    height: 46px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(96, 178, 240, 0.34);
+    background: rgba(5, 17, 32, 0.75);
+    color: var(--text);
+    font-size: 14.5px;
+    font-family: inherit;
+    transition: 0.16s;
+}
+
+.field textarea { height: auto; padding: 10px 13px; resize: vertical; min-height: 74px; }
+.field select { cursor: pointer; }
+
+.field input::placeholder { color: #6d8aa6; }
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+    outline: none;
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(63, 214, 255, 0.16);
+}
+
+.field input.is-bad,
+.field select.is-bad { border-color: var(--danger); }
+
+/* section 3.3: every error sits under its own field */
+.field .error {
+    color: var(--danger);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.field .hint { color: var(--muted); font-size: 12px; }
+.field .ok-mark { color: var(--ok); font-size: 12.5px; }
+
+/* ---------- password strength meter ---------- */
+.strength { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.strength .bar { flex: 1; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.strength .bar span { display: block; height: 100%; width: 0; transition: 0.25s; }
+.strength[data-level="Weak"] .bar span { width: 33%; background: var(--danger); }
+.strength[data-level="Medium"] .bar span { width: 66%; background: var(--warn); }
+.strength[data-level="Strong"] .bar span { width: 100%; background: var(--ok); }
+.strength[data-level="Weak"] .label { color: var(--danger); }
+.strength[data-level="Medium"] .label { color: var(--warn); }
+.strength[data-level="Strong"] .label { color: var(--ok); }
+
+/* ---------- captcha ---------- */
+.captcha-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.captcha-img { border-radius: 10px; border: 1px solid var(--line); display: block; }
+
+.captcha-refresh {
+    width: 42px;
+    height: 46px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(63, 214, 255, 0.1);
+    color: var(--cyan);
+    font-size: 19px;
+    cursor: pointer;
+}
+
+.captcha-row input { flex: 1; min-width: 150px; }
+
+/* ---------- consent + honeypot ---------- */
+.consent {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 13px;
+    color: #cfe4f7;
+    line-height: 1.55;
+}
+
+.consent input { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--cyan); }
+.consent a { color: var(--cyan); }
+
+/* protection 8: invisible to people, irresistible to bots */
+.hp-field {
+    position: absolute !important;
+    left: -9999px !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* ---------- buttons, alerts, footer ---------- */
+.btn {
+    width: 100%;
+    height: 52px;
+    border: 0;
+    border-radius: 11px;
+    font-size: 15.5px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #04131f;
+    background: linear-gradient(90deg, var(--blue), var(--cyan));
+    cursor: pointer;
+    transition: 0.18s;
+}
+
+.btn:hover { filter: brightness(1.07); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; filter: none; }
+
+.btn-ghost {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--text);
+}
+
+.alert {
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+    border: 1px solid transparent;
+}
+
+.alert-error { background: rgba(255, 107, 107, 0.12); border-color: rgba(255, 107, 107, 0.45); color: #ffb3b3; }
+.alert-ok { background: rgba(53, 208, 139, 0.12); border-color: rgba(53, 208, 139, 0.45); color: #a8f0cd; }
+.alert-info { background: rgba(63, 214, 255, 0.1); border-color: rgba(63, 214, 255, 0.4); color: #bdeaff; }
+
+.card-footer { margin-top: 20px; text-align: center; font-size: 13.5px; color: var(--muted); }
+.card-footer a { color: var(--cyan); text-decoration: none; }
+
+.site-footer {
+    padding: 14px 28px;
+    text-align: center;
+    font-size: 12.5px;
+    color: #6d8aa6;
+    background: #04101d;
+    border-top: 1px solid rgba(96, 178, 240, 0.16);
+}
+
+.section-title {
+    grid-column: 1 / -1;
+    font-size: 12.5px;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: #6fb2dd;
+    padding-top: 6px;
+    border-top: 1px solid rgba(96, 178, 240, 0.18);
+    margin-top: 4px;
+}
+
+.legal { max-width: 900px; margin: 0 auto; line-height: 1.75; font-size: 14.5px; }
+.legal h2 { font-size: 19px; margin: 26px 0 8px; }
+.legal ul { padding-left: 20px; }
+.legal code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4px; }
+
+@media (max-width: 1024px) {
+    .auth-main { grid-template-columns: 1fr; gap: 28px; padding: 28px 22px 40px; }
+    .auth-hero { order: 2; }
+    .auth-hero h1 { font-size: 30px; }
+}
+
+@media (max-width: 620px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .card { padding: 22px 18px 20px; }
+    .site-header { padding: 12px 16px; }
+    .site-nav { font-size: 12.5px; }
+}
