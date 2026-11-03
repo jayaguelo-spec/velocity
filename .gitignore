@@ -1,0 +1,24 @@
+# ---------------------------------------------------------------
+# Secrets — protection 11: these must NEVER reach Git history
+# ---------------------------------------------------------------
+config.php
+*.config.php
+.env
+
+# Dependencies
+vendor/
+
+# Error logs (protection 10) — never inside the web root
+logs/
+*.log
+php_errors.log
+
+# Local mail copies used while testing without SMTP
+_mail/
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
