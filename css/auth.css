@@ -220,6 +220,48 @@ body.auth-page {
 
 .captcha-row input { flex: 1; min-width: 150px; }
 
+/* ---------- password box with its Show toggle (section 8.2) ---------- */
+.form-grid.is-one-column { grid-template-columns: 1fr; }
+
+.pass-row { display: flex; gap: 8px; align-items: stretch; }
+.pass-row input { flex: 1; }
+
+.pass-toggle {
+    padding: 0 15px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(63, 214, 255, 0.1);
+    color: var(--cyan);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pass-toggle:hover { background: rgba(63, 214, 255, 0.2); }
+
+/* ---------- small text links ---------- */
+.link-button {
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0;
+}
+
+.link-button:hover { color: var(--cyan); }
+.forgot-line { margin: 0 0 8px; }
+.card-footer p { margin: 0 0 6px; }
+.card-footer a.is-disabled,
+.site-nav a.is-disabled {
+    color: #4a6076;
+    pointer-events: none;
+    text-decoration: line-through;
+}
+
 /* ---------- consent + honeypot ---------- */
 .consent {
     display: flex;

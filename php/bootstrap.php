@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__ . '/config_loader.php';
+require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/seed.php';
 require_once __DIR__ . '/log.php';
 require_once __DIR__ . '/crypto.php';
@@ -83,12 +84,6 @@ enforce_idle_timeout($SEED);
 /* ----------------------------------------------------------------
  * 3. Helpers
  * ---------------------------------------------------------------- */
-
-/** Escape for HTML. Used on EVERY value that reaches the page (protection 2). */
-function e($value): string
-{
-    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-}
 
 /** The current CSRF token, created once per session (protection 3). */
 function csrf_token(): string

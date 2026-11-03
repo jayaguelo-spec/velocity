@@ -53,17 +53,7 @@
 
     if (birthdate) { birthdate.addEventListener('change', refreshAge); refreshAge(); }
 
-    /* ---------- captcha refresh ---------- */
-    var captchaImg  = document.getElementById('captchaImage');
-    var captchaBtn  = document.getElementById('captchaRefresh');
-
-    if (captchaImg && captchaBtn) {
-        captchaBtn.addEventListener('click', function () {
-            captchaImg.src = 'captcha_image.php?t=' + Date.now();
-            var box = document.getElementById('captcha');
-            if (box) { box.value = ''; box.focus(); }
-        });
-    }
+    /* ---------- captcha refresh lives in js/captcha.js ---------- */
 
     /* ---------- name rules, mirrored for instant feedback ---------- */
     var ID_NUMBER  = /^\d{4}-\d{4}$/;

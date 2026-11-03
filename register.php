@@ -447,4 +447,4 @@ $v = function (string $key) use ($old): string {
     </section>
 </main>
 
-<?php page_end(['js/register.js']); ?>
+<?php page_end(['js/captcha.js', 'js/register.js']); ?>
