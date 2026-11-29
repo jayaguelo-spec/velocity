@@ -1,0 +1,1314 @@
+/* =========================================================
+   css/home.css  —  Velocity Vibe landing page
+   IMPORTANT: Loaded AFTER style.css. Every rule that conflicts
+   with style.css uses higher specificity or !important.
+   ========================================================= */
+
+/* ══════════════════════════════════════════════════════════
+   0. HARD RESET  —  kill every style.css rule that conflicts
+   ══════════════════════════════════════════════════════════ */
+
+/* Body background */
+body.home-page {
+    background: #e8f1ff !important;
+}
+
+/* Header */
+body.home-page header.site-header {
+    position: sticky !important;
+    top: 1rem !important;
+    z-index: 999 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* ── Overlay header (client dashboard only): transparent bar over the dark
+      stage, like the reference video — no white pill, light text. The Log-out
+      gets its own separated ghost button at the top-right corner. ── */
+body.home-page .site-header.header-overlay {
+    position: absolute !important;   /* scrolls away with the stage */
+    top: calc(var(--site-name-bar-h, 30px) + 0.5rem) !important;
+    left: 0;
+    right: 0;
+    z-index: 500 !important;
+    padding: 0 1.1rem !important;
+}
+body.home-page .site-header.header-overlay .header-bar {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-radius: 0;
+    padding: 0.3rem 0.4rem;
+}
+body.home-page .header-overlay .brand,
+body.home-page .header-overlay .brand-text { color: #fff; }
+body.home-page .header-overlay .brand em { color: var(--vr-sky); }
+body.home-page .header-overlay .nav-pill { color: rgba(226, 238, 255, 0.9); }
+body.home-page .header-overlay .nav-pill:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+body.home-page .header-overlay .nav-pill.is-active {
+    background: #fff !important;
+    color: var(--vr-navy) !important;
+    box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.55);
+}
+/* The Log-out: separated ghost button at the far right */
+body.home-page .header-overlay #nav-logout {
+    margin-left: 0.9rem;
+    background: transparent;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    color: #fff;
+    box-shadow: none;
+}
+body.home-page .header-overlay #nav-logout:hover {
+    background: #fff;
+    color: var(--vr-navy);
+    transform: translateY(-1px);
+}
+body.home-page .header-overlay .nav-divider {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+/* ══════════════════════════════════════════════════════════
+   1. GLOBAL TOKENS
+   ══════════════════════════════════════════════════════════ */
+.home-page {
+    --vr-navy:   #0b1b3a;
+    --vr-blue:   #1a66f0;
+    --vr-blue2:  #3a9ef5;
+    --vr-sky:    #4cc0f5;
+    --vr-muted:  #607090;
+    --vr-line:   #d8e8f8;
+    --vr-bg:     #e8f1ff;
+    color: var(--vr-navy);
+}
+
+/* ══════════════════════════════════════════════════════════
+   2. HEADER  —  floating pill navbar
+   ══════════════════════════════════════════════════════════ */
+.home-page .header-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem 0.5rem 1.1rem;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1.5px solid rgba(200, 220, 250, 0.7);
+    border-radius: 999px;
+    box-shadow: 0 6px 28px -6px rgba(11, 27, 58, 0.14);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+/* Brand */
+.home-page .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.022em;
+    color: var(--vr-navy);
+    white-space: nowrap;
+    text-decoration: none;
+}
+.home-page .brand em         { font-style: normal; color: var(--vr-blue); }
+.home-page .brand-mark       { width: 2rem; height: 2rem; flex: 0 0 auto; }
+.home-page .brand-text       { display: inline-flex; align-items: center; gap: 0.3rem; }
+.home-page .brand-bike-icon  { width: 1.35rem; height: 1.1rem; color: var(--vr-blue); flex: 0 0 auto; }
+
+/* Nav pills */
+.home-page .main-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.08rem;
+    margin-left: auto;
+}
+.home-page .nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #3a4a65;
+    text-decoration: none;
+    transition: background 0.18s, color 0.18s;
+    white-space: nowrap;
+}
+.home-page .nav-pill svg      { width: 13px; height: 13px; flex: 0 0 auto; }
+.home-page .nav-pill:hover    { background: rgba(26,102,240,0.09); color: var(--vr-blue); }
+.home-page .nav-pill.is-active {
+    background: var(--vr-blue) !important;
+    color: #fff !important;
+    box-shadow: 0 4px 14px -4px rgba(26,102,240,0.6);
+}
+
+/* Divider + Login */
+.home-page .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+.home-page .nav-divider {
+    display: block;
+    width: 1px;
+    height: 1.4rem;
+    background: rgba(200,222,250,0.85);
+    flex: 0 0 auto;
+}
+.home-page .pill-login {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.15rem;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    text-decoration: none;
+    background: linear-gradient(135deg, var(--vr-blue), var(--vr-blue2));
+    box-shadow: 0 4px 16px -4px rgba(26,102,240,0.52);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.home-page .pill-login svg  { width: 14px; height: 14px; }
+
+/* §3.2 — the secondary "Register" pill beside "Log-in" for a visitor */
+.home-page .pill-ghost {
+    background: #fff;
+    color: var(--vr-blue);
+    border: 1.5px solid rgba(26,102,240,0.35);
+    box-shadow: 0 2px 10px -6px rgba(26,102,240,0.45);
+}
+.home-page .pill-ghost:hover {
+    background: rgba(26,102,240,0.06);
+    box-shadow: 0 6px 18px -8px rgba(26,102,240,0.55);
+}
+.home-page .pill-login:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px -5px rgba(26,102,240,0.72);
+}
+
+/* ── Flash messages, now at the top of <main> (the hero that used to hold
+      them was removed, but the messages still have to appear) ── */
+.home-page .home-alerts {
+    padding: 1.4rem 0 0;
+}
+.home-page .home-alerts .alert {
+    margin: 0 0 0.8rem;
+    border-radius: 0.9rem;
+}
+
+/* ══════════════════════════════════════════════════════════
+   3. HERO  —  full-bleed cyclists photo with left-side fade
+   (public home page only; the signed-in customer sees the
+    dashboard view instead, so this never appears there)
+   ══════════════════════════════════════════════════════════ */
+body.home-page .hero {
+    background: none !important;
+    padding: 0 !important;
+    text-align: left !important;
+}
+.home-page .hero {
+    position: relative !important;
+    min-height: 620px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* Clicking the picture opens it bigger; the copy keeps a normal cursor. */
+    cursor: zoom-in;
+    /* Matches the sky-blue left edge of the cyclists photo */
+    background: linear-gradient(135deg, #d0e6ff 0%, #c0d8ff 50%, #b0ccff 100%) !important;
+}
+.home-page .hero a,
+.home-page .hero button { cursor: pointer; }
+
+/* ── Cyclists background photo — FULL WIDTH ── */
+.home-page .hero-photo {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+.home-page .hero-photo img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 60% 25%;
+}
+/* Left-side fade: the navy headline stays readable over the sunset photo */
+.home-page .hero-photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right,
+        rgba(208, 230, 255, 1.00)  0%,
+        rgba(208, 230, 255, 0.97) 10%,
+        rgba(208, 230, 255, 0.88) 22%,
+        rgba(208, 230, 255, 0.62) 36%,
+        rgba(208, 230, 255, 0.28) 52%,
+        rgba(208, 230, 255, 0.06) 68%,
+        transparent 80%
+    );
+}
+
+/* Blue diagonal stripe — bottom-right corner (matches mockup) */
+.home-page .hero-stripe {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 25%;
+    height: 100%;
+    background: linear-gradient(145deg, transparent 55%, rgba(26,102,240,0.2) 100%);
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* Inner content wrapper */
+.home-page .hero-inner {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
+}
+
+/* ── Hero text copy ── */
+.home-page .hero-copy {
+    max-width: 42%;
+    min-width: 320px;
+    cursor: auto;
+}
+
+/* Badge pill */
+.home-page .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.9rem;
+    margin-bottom: 1rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    color: #fff;
+    background: linear-gradient(135deg, var(--vr-blue), var(--vr-sky));
+    box-shadow: 0 4px 14px -4px rgba(26,102,240,0.55);
+}
+.home-page .hero-badge svg { width: 12px; height: 12px; }
+
+/* H1 headline */
+.home-page .hero h1 {
+    margin: 0 0 0.85rem !important;
+    font-size: clamp(2.4rem, 4.5vw, 4.2rem) !important;
+    font-weight: 900 !important;
+    line-height: 1.08 !important;
+    letter-spacing: -0.03em !important;
+    color: var(--vr-navy) !important;
+}
+
+/* "Ride," — italic blue */
+.home-page .hero h1 .h1-blue {
+    color: var(--vr-blue) !important;
+    -webkit-text-fill-color: var(--vr-blue) !important;
+    font-style: italic;
+}
+
+/* "Journey" — Pacifico script, gradient ink */
+.home-page .hero h1 .accent-script {
+    font-family: 'Pacifico', cursive;
+    font-size: 1.1em;
+    font-weight: 400;
+    background: linear-gradient(135deg, #1655d0 20%, #4cc0f5 100%) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    color: transparent !important;
+}
+
+/* Hero paragraph */
+body.home-page .hero p,
+.home-page .hero p {
+    text-align: left !important;
+    margin: 0 0 1.6rem !important;
+    max-width: 26rem !important;
+    font-size: 0.95rem !important;
+    line-height: 1.65;
+    color: #33415c !important;
+}
+
+/* CTA row */
+.home-page .hero-cta-row {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+}
+.home-page .btn-hero {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.8rem 1.35rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #fff !important;
+    text-decoration: none;
+    background: linear-gradient(135deg, var(--vr-blue), var(--vr-blue2));
+    box-shadow: 0 8px 22px -8px rgba(26,102,240,0.78);
+    transition: transform 0.22s, box-shadow 0.22s;
+}
+.home-page .btn-hero:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px -8px rgba(26,102,240,0.88);
+}
+.home-page .btn-hero svg { width: 18px; height: 18px; }
+.home-page .btn-hero .chev { width: 14px; height: 14px; margin-left: 2px; opacity: 0.88; }
+
+/* White "Watch Video" button */
+.home-page .btn-watch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem 1.2rem 0.7rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--vr-navy);
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1.5px solid rgba(185, 212, 252, 0.8);
+    box-shadow: 0 3px 12px -3px rgba(11,27,58,0.1);
+    transition: transform 0.22s, box-shadow 0.22s, background 0.2s;
+}
+.home-page .btn-watch:hover {
+    background: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 7px 20px -5px rgba(11,27,58,0.16);
+}
+.home-page .btn-watch-icon {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: rgba(26,102,240,0.1);
+    color: var(--vr-blue);
+    flex: 0 0 auto;
+}
+.home-page .btn-watch-icon svg { width: 11px; height: 11px; margin-left: 2px; }
+
+/* ══════════════════════════════════════════════════════════
+   4. STATS BAR  —  white card row immediately below the hero
+   ══════════════════════════════════════════════════════════ */
+.home-page .stats-bar-wrapper {
+    position: relative;
+    z-index: 10;
+    margin-top: -1.2rem;
+    padding-bottom: 0.5rem;
+}
+.home-page .stats-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+    padding: 1.35rem 1.4rem;
+    background: #ffffff;
+    border: 1.5px solid rgba(200, 222, 252, 0.7);
+    border-radius: 1.1rem;
+    box-shadow:
+        0 2px 4px -1px rgba(11,27,58,0.05),
+        0 16px 36px -20px rgba(11,27,58,0.24);
+}
+.home-page .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex: 1;
+    padding: 0.3rem 1.1rem;
+}
+.home-page .stat-item:first-child { padding-left: 0.5rem; }
+.home-page .stat-item:last-child  { padding-right: 0.5rem; }
+.home-page .stat-divider {
+    width: 1px;
+    height: 2.8rem;
+    background: var(--vr-line);
+    flex: 0 0 auto;
+}
+.home-page .stat-icon-wrap {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 50%;
+    background: rgba(26,102,240,0.1);
+    color: var(--vr-blue);
+    flex: 0 0 auto;
+}
+.home-page .stat-icon-wrap svg { width: 1.3rem; height: 1.3rem; }
+.home-page .stat-icon-star {
+    background: rgba(245,158,11,0.14);
+    color: #f59e0b;
+}
+.home-page .stat-icon-pin {
+    background: rgba(76,192,245,0.16);
+    color: #2f7fe0;
+}
+.home-page .stat-text { display: flex; flex-direction: column; }
+.home-page .stat-num {
+    font-size: 1.9rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--vr-navy);
+}
+.home-page .stat-label {
+    margin-top: 0.28rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--vr-muted);
+}
+
+/* ══════════════════════════════════════════════════════════
+   5a. CLIENT DASHBOARD  —  "Where Will You Ride?" terrain cards
+   (signed-in customers only)
+   ══════════════════════════════════════════════════════════ */
+/* .terrain-showcase always sits on a .fleet-categories section, so it has to
+   outrank the light rules of 5b (same specificity, later block) — otherwise
+   the dark background silently falls back to the public light gradient. */
+.home-page .fleet-categories.terrain-showcase {
+    position: relative;
+    z-index: 2;
+    /* No heading block any more — the stage starts right under the overlay
+       header and fills the viewport. */
+    padding: calc(var(--site-name-bar-h, 30px) + 3.4rem) 0 0;
+    background:
+        radial-gradient(900px 420px at 10% 0%, rgba(58, 158, 245, 0.20), transparent 70%),
+        radial-gradient(760px 420px at 92% 100%, rgba(76, 192, 245, 0.14), transparent 70%),
+        linear-gradient(180deg, #071528 0%, #0b1b3a 58%, #0a2242 100%);
+    overflow: hidden;
+}
+/* Dark section — flip the shared heading colours to white */
+.home-page .terrain-showcase .section-heading { color: #ffffff; }
+.home-page .terrain-showcase .section-sub { color: rgba(206, 226, 255, 0.72); }
+.home-page .terrain-showcase .section-line {
+    background: linear-gradient(90deg, transparent, #4cc0f5);
+    opacity: 0.85;
+}
+.home-page .terrain-showcase .section-line:last-of-type {
+    background: linear-gradient(90deg, #4cc0f5, transparent);
+}
+
+/* ── Section heading "── Explore Our Fleet ──" ── */
+.home-page .section-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 0.4rem;
+}
+.home-page .section-line {
+    flex: 1;
+    max-width: 70px;
+    height: 2.5px;
+    background: var(--vr-blue);
+    border-radius: 2px;
+    opacity: 0.5;
+}
+.home-page .section-heading {
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: var(--vr-navy);
+    white-space: nowrap;
+    letter-spacing: -0.02em;
+}
+.home-page .section-sub {
+    text-align: center;
+    font-size: 0.93rem;
+    color: var(--vr-muted);
+    margin: 0 0 2rem;
+}
+
+/* ──────────────────────────────────────────────────────────
+   "Where Will You Ride?" — full-bleed slideshow, video style
+   The ACTIVE place fills the whole stage as the background;
+   the OTHER places wait as a row of portrait cards on the
+   right (the active card leaves the row — that is the
+   "card opening" move). Copy sits left, controls at the very
+   bottom: arrows, one progress line, counter.
+   ────────────────────────────────────────────────────────── */
+.home-page .xc-stage {
+    position: relative;
+    /* Full screen like the video: the whole viewport minus the sticky header
+       and the small heading block above. No side margins, no rounded corners. */
+    height: clamp(520px, calc(100vh - var(--site-name-bar-h, 30px) - 4.6rem), 960px);
+    margin-top: 0.4rem;
+    overflow: hidden;
+    isolation: isolate;
+    background: #0a1b33;
+}
+
+/* The active place's photo fills the WHOLE stage (full-bleed, like the
+   video). The photos are 1024×1024 squares, so a wide stage can only show a
+   horizontal band — each photo gets its own focus point, chosen against the
+   actual image, to keep the rider's head and the bike in that band. */
+.home-page .xc-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 50%;
+    opacity: 0;
+    transform: scale(1.02);
+    transition: opacity 0.7s ease, transform 1.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+/* Rider's head starts high (~15%) — aim the band up so it stays in frame */
+.home-page .xc-photo-trail   { object-position: 42% 30%; }
+/* Cyclist + ocean road: head ~25%, keep the curve and sea */
+.home-page .xc-photo-highway { object-position: 55% 42%; }
+/* Parked bike in the lower half with the skyline above */
+.home-page .xc-photo-city    { object-position: 50% 58%; }
+/* E-bike with the café crowd above it */
+.home-page .xc-photo-hills   { object-position: 55% 52%; }
+.home-page .xc-bg.is-active {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* Shade: dark under the copy on the left, dark at the bottom for controls —
+   the photo itself runs edge to edge underneath */
+.home-page .xc-stage-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+        linear-gradient(to right,
+            rgba(7, 21, 40, 0.92)  0%,
+            rgba(7, 21, 40, 0.78) 26%,
+            rgba(7, 21, 40, 0.30) 46%,
+            rgba(7, 21, 40, 0.08) 66%,
+            rgba(7, 21, 40, 0.18) 100%),
+        linear-gradient(to top,
+            rgba(7, 21, 40, 0.78) 0%,
+            rgba(7, 21, 40, 0.22) 24%,
+            transparent 44%);
+}
+
+/* ── Card row: every place EXCEPT the active one, right side ── */
+.home-page .xc-fan {
+    position: absolute;
+    top: 50%;
+    right: 1.6rem;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    transform: translateY(-50%);
+}
+.home-page .xc-card {
+    position: relative;
+    flex: 0 0 auto;
+    width: clamp(150px, 16vw, 200px);
+    aspect-ratio: 1 / 1;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 0.85rem;
+    overflow: hidden;
+    background: #0a1b33;
+    cursor: pointer;
+    transition:
+        width 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
+        margin 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
+        opacity 0.45s ease,
+        transform 0.45s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+/* The "card opening": the chosen card leaves the row and becomes the stage */
+.home-page .xc-card.is-active {
+    width: 0;
+    margin: 0;
+    opacity: 0;
+    border-width: 0;
+    pointer-events: none;
+    transform: scale(1.12);
+}
+.home-page .xc-card img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: saturate(0.88) brightness(0.92);
+    transition: filter 0.3s ease, transform 0.45s ease;
+}
+.home-page .xc-card:hover,
+.home-page .xc-card:focus-visible {
+    border-color: #fff;
+    box-shadow: 0 16px 34px -14px rgba(0, 0, 0, 0.9);
+    transform: translateY(-4px);
+}
+.home-page .xc-card:focus-visible {
+    outline: 2px solid #7cc4ff;
+    outline-offset: 2px;
+}
+.home-page .xc-card:hover img {
+    filter: saturate(1) brightness(1);
+    transform: scale(1.06);
+}
+.home-page .xc-card-label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 1.6rem 0.55rem 0.55rem;
+    background: linear-gradient(to top, rgba(4, 12, 26, 0.94) 30%, transparent);
+    color: #fff;
+    text-align: left;
+}
+.home-page .xc-card-tagline {
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(200, 224, 255, 0.78);
+}
+.home-page .xc-card-name {
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.25;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+/* ── Copy block: kicker, title, description, bike, CTA ── */
+.home-page .xc-copy {
+    position: absolute;
+    left: 2.2rem;
+    top: 50%;
+    z-index: 3;
+    max-width: min(30rem, 52%);
+    color: #fff;
+    transform: translateY(-52%);
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 16px;
+    transition:
+        opacity 0.4s ease 0.1s,
+        translate 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) 0.1s,
+        visibility 0s linear 0.5s;
+}
+.home-page .xc-copy.is-active {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    pointer-events: auto;
+    transition:
+        opacity 0.4s ease 0.15s,
+        translate 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) 0.15s,
+        visibility 0s linear 0s;
+}
+
+.home-page .xc-kicker {
+    margin: 0 0 0.4rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(210, 232, 255, 0.85);
+}
+.home-page .xc-title {
+    margin: 0;
+    font-size: clamp(2rem, 3.8vw, 3.1rem);
+    font-weight: 900;
+    line-height: 1.02;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: #fff;
+    text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
+}
+.home-page .xc-desc {
+    margin: 0.8rem 0 0;
+    max-width: 28rem;
+    font-size: 0.82rem;
+    line-height: 1.62;
+    color: rgba(255, 255, 255, 0.88);
+}
+.home-page .xc-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    margin: 0.75rem 0 0;
+}
+.home-page .xc-facts dt {
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(190, 220, 255, 0.62);
+}
+.home-page .xc-facts dd {
+    margin: 0.08rem 0 0;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+/* The matched bike — the reason the bike depends on the place */
+.home-page .xc-bike {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.55rem;
+    margin-top: 0.9rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: 0.8rem;
+    background: rgba(10, 22, 40, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+.home-page .xc-bike-label {
+    width: 100%;
+    font-size: 0.55rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(190, 220, 255, 0.72);
+}
+.home-page .xc-bike-name {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: #fff;
+}
+.home-page .xc-bike-price {
+    margin: 0;
+    margin-left: auto;
+    font-size: 0.74rem;
+    color: rgba(230, 240, 255, 0.85);
+}
+.home-page .xc-bike-price strong { font-size: 0.86rem; color: #fff; }
+.home-page .xc-bike-status {
+    display: inline-block;
+    margin-left: 0.3rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: rgba(16, 185, 129, 0.22);
+    color: #6ee7b7;
+}
+.home-page .xc-bike-status.status-rented,
+.home-page .xc-bike-status.status-maintenance {
+    background: rgba(245, 158, 11, 0.22);
+    color: #fcd34d;
+}
+
+.home-page .xc-cta {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.95rem;
+    padding: 0.62rem 1.15rem;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--vr-navy) !important;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: transform 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+.home-page .xc-cta:hover,
+.home-page .xc-cta:focus-visible {
+    background: #f5b942;
+    color: var(--vr-navy) !important;
+    transform: translateY(-2px);
+}
+.home-page .xc-cta svg { width: 13px; height: 13px; }
+
+/* ── Bottom controls: arrows, progress line, counter ── */
+.home-page .xc-controls {
+    position: absolute;
+    left: 2.2rem;
+    right: 2.2rem;
+    bottom: 1.15rem;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+.home-page .xc-arrow {
+    display: grid;
+    place-items: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    background: rgba(10, 22, 40, 0.45);
+    color: #fff;
+    cursor: pointer;
+    flex: 0 0 auto;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: background 0.22s, color 0.22s, border-color 0.22s, transform 0.22s;
+}
+.home-page .xc-arrow svg { width: 14px; height: 14px; }
+.home-page .xc-arrow:hover,
+.home-page .xc-arrow:focus-visible {
+    background: #fff;
+    border-color: #fff;
+    color: var(--vr-navy);
+    transform: translateY(-1px);
+}
+.home-page .xc-arrow:focus-visible {
+    outline: 2px solid #7cc4ff;
+    outline-offset: 2px;
+}
+.home-page .xc-counter {
+    min-width: 3.4ch;
+    text-align: center;
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    flex: 0 0 auto;
+}
+
+/* Progress line: one continuous bar split into equal segments */
+.home-page .xc-progress {
+    display: flex;
+    flex: 1;
+    gap: 2px;
+    margin-top: 0;
+}
+.home-page .xc-bar {
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.28);
+    overflow: hidden;
+}
+.home-page .xc-bar::after {
+    content: "";
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 2px;
+    background: #f5b942;
+}
+.home-page .xc-bar.is-active::after {
+    animation: xcFill 2s linear forwards;
+}
+.home-page .xc-progress.is-paused .xc-bar.is-active::after {
+    animation-play-state: paused;
+}
+@keyframes xcFill {
+    from { width: 0; }
+    to   { width: 100%; }
+}
+
+/* First sight: the cards animate in, staggered — the "cards opening" */
+@keyframes xcCardIn {
+    from { opacity: 0; translate: 30px 0; }
+    to   { opacity: 1; translate: 0 0; }
+}
+.home-page .xc-stage.is-in .xc-card {
+    animation: xcCardIn 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+}
+.home-page .xc-stage.is-in .xc-card:nth-child(1) { animation-delay: 0.10s; }
+.home-page .xc-stage.is-in .xc-card:nth-child(2) { animation-delay: 0.25s; }
+.home-page .xc-stage.is-in .xc-card:nth-child(3) { animation-delay: 0.40s; }
+.home-page .xc-stage.is-in .xc-card:nth-child(4) { animation-delay: 0.55s; }
+
+/* Tablet */
+@media (max-width: 900px) {
+    .home-page .xc-stage { height: clamp(460px, calc(100vh - 160px), 700px); }
+    .home-page .xc-copy { left: 1.4rem; max-width: 66%; }
+    .home-page .xc-controls { left: 1.4rem; right: 1.4rem; }
+    .home-page .xc-facts { display: none; }
+    .home-page .xc-card { width: clamp(120px, 17vw, 160px); }
+    .home-page .xc-fan { right: 1rem; gap: 0.6rem; }
+}
+
+/* Phone — the photo goes back to full-bleed behind everything */
+@media (max-width: 760px) {
+    .home-page .xc-stage { height: clamp(480px, calc(100vh - 150px), 720px); margin-top: 0.4rem; }
+    .home-page .xc-fan { top: auto; bottom: 4.4rem; right: 1rem; transform: none; gap: 0.5rem; }
+    .home-page .xc-card { width: 108px; border-radius: 0.65rem; }
+    .home-page .xc-card-label { padding: 1.3rem 0.4rem 0.4rem; }
+    .home-page .xc-card-name { font-size: 0.56rem; }
+    .home-page .xc-card-tagline { font-size: 0.44rem; }
+    .home-page .xc-copy {
+        left: 1.1rem;
+        right: 1.1rem;
+        top: 2.2rem;
+        max-width: none;
+        transform: none;
+    }
+    .home-page .xc-desc { font-size: 0.78rem; }
+    .home-page .xc-controls { left: 1.1rem; right: 1.1rem; bottom: 1rem; gap: 0.7rem; }
+    .home-page .xc-arrow { width: 2.1rem; height: 2.1rem; }
+    .home-page .xc-cta { padding: 0.55rem 0.95rem; font-size: 0.6rem; }
+}
+
+/* Motion-sensitive visitors get the same layout, no animation */
+@media (prefers-reduced-motion: reduce) {
+    .home-page .xc-bg,
+    .home-page .xc-card,
+    .home-page .xc-card img,
+    .home-page .xc-copy,
+    .home-page .xc-bar::after,
+    .home-page .xc-stage.is-in .xc-card {
+        transition: none !important;
+        animation: none !important;
+    }
+    .home-page .xc-bg { transform: none; }
+    .home-page .xc-progress { display: none; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   5b. PUBLIC FLEET CATEGORIES — "Explore Our Fleet" + 4 cards
+   (visitors only; the signed-in customer gets the terrain
+    showcase in 5a instead, so the two never share a page)
+   ══════════════════════════════════════════════════════════ */
+.home-page .fleet-categories {
+    position: relative;
+    z-index: 2;
+    padding: 2.8rem 0 3rem;
+    background: linear-gradient(180deg, #eaf3ff 0%, #e0edff 100%);
+}
+
+/* 4-column photo grid */
+.home-page .category-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.9rem;
+}
+
+.home-page .category-card {
+    position: relative;
+    border-radius: 0.9rem;
+    overflow: hidden;
+    aspect-ratio: 4 / 2.8;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.28s ease, box-shadow 0.28s ease;
+    box-shadow: 0 6px 20px -10px rgba(11,27,58,0.4);
+}
+.home-page .category-card:hover {
+    transform: translateY(-5px) scale(1.02);
+    box-shadow: 0 18px 38px -14px rgba(11,27,58,0.48);
+}
+.home-page .category-card img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    transition: transform 0.4s ease;
+}
+.home-page .category-card:hover img { transform: scale(1.07); }
+
+/* Dark gradient overlay */
+.home-page .category-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom,
+        rgba(8, 20, 45, 0.04) 0%,
+        rgba(8, 20, 45, 0.22) 40%,
+        rgba(8, 20, 45, 0.78) 100%
+    );
+    pointer-events: none;
+}
+
+/* Info row */
+.home-page .category-info {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.55rem;
+    padding: 0.75rem 0.75rem 0.7rem;
+    color: #fff;
+}
+.home-page .category-icon {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 0.45rem;
+    flex: 0 0 auto;
+    background: rgba(255,255,255,0.18);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+.home-page .category-icon svg { width: 0.95rem; height: 0.95rem; }
+.home-page .category-name {
+    font-size: 0.92rem;
+    font-weight: 800;
+    line-height: 1.15;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.35);
+}
+.home-page .category-tagline {
+    font-size: 0.7rem;
+    font-weight: 500;
+    opacity: 0.8;
+    margin-top: 0.08rem;
+}
+
+/* White circular arrow button */
+.home-page .category-arrow {
+    position: absolute;
+    bottom: 0.65rem;
+    right: 0.65rem;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--vr-blue);
+    box-shadow: 0 3px 10px -3px rgba(11,27,58,0.3);
+    transition: background 0.22s, color 0.22s, box-shadow 0.22s;
+}
+.home-page .category-arrow svg { width: 12px; height: 12px; }
+.home-page .category-card:hover .category-arrow {
+    background: var(--vr-blue);
+    color: #fff;
+    box-shadow: 0 6px 16px -4px rgba(26,102,240,0.65);
+}
+
+/* ══════════════════════════════════════════════════════════
+   6. BIKE CATALOGUE SECTION
+   ══════════════════════════════════════════════════════════ */
+.home-page .catalogue-section {
+    position: relative;
+    z-index: 2;
+    padding: 2.5rem 0 5rem;
+    background: #f4f9ff;
+}
+.home-page .section-title h2 { color: var(--vr-navy); }
+
+/* ══════════════════════════════════════════════════════════
+   7. RESPONSIVE
+   ══════════════════════════════════════════════════════════ */
+
+@media (max-width: 1150px) {
+    .home-page .hero-copy { max-width: 50%; }
+    .home-page .category-grid { grid-template-columns: repeat(2, 1fr); }
+    .home-page .stat-item { padding: 0.3rem 0.8rem; }
+    .home-page .stat-num { font-size: 1.65rem; }
+}
+
+@media (max-width: 900px) {
+    .home-page .header-bar {
+        border-radius: 1.1rem;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 0.65rem 0.85rem;
+    }
+    .home-page .main-nav { order: 3; width: 100%; margin-left: 0; justify-content: center; }
+    .home-page .header-actions { margin-left: auto; }
+
+    .home-page .hero { min-height: 420px; }
+    /* On tablet — make the fade stronger so the text stays readable */
+    .home-page .hero-photo::after {
+        background: linear-gradient(to right,
+            rgba(200,220,255,0.92)  0%,
+            rgba(200,220,255,0.82) 15%,
+            rgba(200,220,255,0.60) 30%,
+            rgba(200,220,255,0.28) 46%,
+            rgba(200,220,255,0.06) 60%,
+            transparent 70%
+        );
+    }
+    .home-page .hero-copy { max-width: 58%; }
+
+    .home-page .stats-bar { flex-wrap: wrap; padding: 1rem; }
+    .home-page .stat-item { flex: 1 1 42%; padding: 0.5rem 0.6rem; }
+    .home-page .stat-divider { display: none; }
+}
+
+@media (max-width: 640px) {
+    .home-page .nav-pill { font-size: 0.78rem; padding: 0.36rem 0.6rem; }
+    .home-page .nav-pill svg { display: none; }
+
+    .home-page .hero-copy { max-width: 85%; }
+    .home-page .hero-photo::after {
+        background: linear-gradient(to right,
+            rgba(200,220,255,1.00)  0%,
+            rgba(200,220,255,0.97) 20%,
+            rgba(200,220,255,0.75) 42%,
+            rgba(200,220,255,0.15) 65%,
+            transparent 78%
+        );
+    }
+    body.home-page .hero h1 { font-size: 2rem !important; }
+    .home-page .hero-cta-row { gap: 0.7rem; }
+
+    .home-page .stats-bar-wrapper { margin-top: 0; }
+    .home-page .stat-item { flex: 1 1 100%; }
+    .home-page .category-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 420px) {
+    body.home-page .hero h1 { font-size: 1.75rem !important; }
+    .home-page .category-grid { grid-template-columns: 1fr; }
+}
+
+/* ── handout §15: classes that replaced the inline style="" values ── */
+.home-page .no-bikes-msg {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 3rem;
+    color: var(--text-muted);
+}
+
+.home-page .footer-logo { color: #fff; }
+.home-page .footer-logo-icon {
+    background: linear-gradient(135deg, var(--accent), var(--primary));
+}
+
+/* -- "Watch Video" modal: the short intro clip -- */
+.home-page .modal-video { max-width: 900px; }
+
+.home-page .modal-video .modal-body {
+    padding: 0;
+    background: #0b1220;
+}
+
+.intro-player { position: relative; }
+
+.intro-canvas,
+.intro-video {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #0b1220;
+}
+
+.intro-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.8rem 1.25rem;
+    background: #0b1220;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.intro-btn {
+    flex: none;
+    padding: 0.38rem 1rem;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.intro-btn:hover { background: rgba(255, 255, 255, 0.26); }
+
+.intro-track {
+    flex: 1;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+}
+
+.intro-fill {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--accent), var(--primary));
+}
+
+.intro-time {
+    flex: none;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.intro-note {
+    margin: 0;
+    padding: 0.7rem 1.25rem 1rem;
+    background: #0b1220;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.76rem;
+}
+
+/* -- fleet photo lightbox: the card image opens a bigger view -- */
+.bike-photo-open {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: zoom-in;
+}
+
+.bike-photo-open:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -4px;
+}
+
+.home-page .modal-photo { max-width: 980px; }
+
+.home-page .modal-photo .modal-body {
+    padding: 0;
+    background: #0b1220;
+}
+
+.photo-full {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 74vh;
+    object-fit: contain;
+    background: #0b1220;
+}

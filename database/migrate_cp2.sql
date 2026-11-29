@@ -57,7 +57,7 @@ ALTER TABLE `users`
   ADD UNIQUE KEY `uniq_user_id` (`id`),
   ADD UNIQUE KEY `uniq_username` (`username`);
 
--- 4. Answers to the three seeded security questions (section 5) ---
+-- 4. Answers to the three questions the user chose (section 5) ----
 --    Hashed like passwords: the system only ever compares them.
 CREATE TABLE IF NOT EXISTS `security_answers` (
   `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,

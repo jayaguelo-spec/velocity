@@ -1,8 +1,27 @@
 <?php
-session_start();
-require_once '../config/db.php';
+/**
+ * api/book_bike.php — the customer booking endpoint (public).
+ *
+ * Loaded through php/bootstrap.php so the confirmation message lands in the
+ * SAME session that index.php reads. Otherwise the redirect would look
+ * like nothing happened.
+ *
+ * Protection 3: the booking form carries the session's CSRF token, so a form
+ * on another site cannot create a rental in somebody else's browser.
+ */
+
+require_once __DIR__ . '/../php/bootstrap.php';
+
+/* Renting belongs to the client dashboard: a visitor who posts the booking
+   form straight to this endpoint is sent to the log-in page instead. */
+if (!is_logged_in()) {
+    header('Location: ../login.php');
+    exit();
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify($pdo);
+
     // Collect and sanitize inputs
     $bike_id = filter_input(INPUT_POST, 'bike_id', FILTER_VALIDATE_INT);
     $customer_name = trim(filter_input(INPUT_POST, 'customer_name', FILTER_SANITIZE_SPECIAL_CHARS));
@@ -83,8 +102,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->commit();
 
         $_SESSION['success'] = "Rental booked successfully! Total price: ₱" . number_format($total_price, 2) . " for " . $diff_days . " day(s). Check details in Admin panel.";
+    } catch (PDOException $e) {
+        // Protection 10: a database error is written to the private log and
+        // the visitor only ever sees a plain sentence.
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[BOOK_BIKE] ' . $e->getMessage());
+        $_SESSION['error'] = "Booking failed. Please try again.";
     } catch (Exception $e) {
-        // Rollback on error
+        // Business rules (bike not found, no longer available) are written
+        // by us, so they are safe to show.
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }

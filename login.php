@@ -18,7 +18,8 @@ require_once __DIR__ . '/php/lockout.php';
 require_once __DIR__ . '/php/layout.php';
 
 if (is_logged_in()) {
-    header('Location: index.php');
+    // Flow: the landing page decides nothing — the role does.
+    header('Location: ' . (is_admin() ? 'admin.php' : 'index.php'));
     exit;
 }
 
@@ -39,6 +40,28 @@ function ui_failures(): int
     return (int) ($_SESSION['login_failures'] ?? 0);
 }
 
+/* Wrong-password attempts counted PER TYPED ACCOUNT NAME, so switching to
+   another account starts again at zero instead of continuing the last one's
+   count. Counted for the name that was typed whether or not it exists, so the
+   number never reveals which usernames are real (§9). */
+function ui_failures_for(string $username): int
+{
+    $key = mb_strtolower(trim($username));
+    return (int) ($_SESSION['login_failures_by_user'][$key] ?? 0);
+}
+
+function ui_failures_bump(string $username): void
+{
+    $key = mb_strtolower(trim($username));
+    $_SESSION['login_failures_by_user'][$key] = ui_failures_for($username) + 1;
+}
+
+function ui_failures_clear(string $username): void
+{
+    $key = mb_strtolower(trim($username));
+    unset($_SESSION['login_failures_by_user'][$key]);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify($pdo);
 
@@ -56,8 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Protection 5: a blocked machine is refused before anything is checked.
         if ($ipLeft > 0) {
             log_event($pdo, 'LOGIN_FAILED', $typed, null, 'Refused: IP is blocked');
-            $error = 'Too many failed attempts from this network. Try again in '
-                   . max(1, (int) ceil($ipLeft / 60)) . ' minute(s).';
+            /* §9 "say nothing extra": the dedicated network panel below already
+               shows the blocked notice, so no duplicate red line is printed. */
             http_response_code(429);
         } elseif (!captcha_check((string) ($_POST['captcha'] ?? ''))) {
             // Section 7 "your call": a failed captcha counts toward the IP
@@ -65,20 +88,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors['captcha'] = 'The characters you typed do not match the image.';
             log_event($pdo, 'CAPTCHA_FAILED', $typed, null, 'Log-in captcha');
             $_SESSION['login_failures'] = ui_failures() + 1;
+            ui_failures_bump($typed);
             ip_register_failure($pdo, $ip, $SEED);
         } elseif ($typed === '') {
             $errors['username'] = 'Username is required.';
         } elseif ($password === '') {
             $errors['password'] = 'Password is required.';
         } else {
-            $stmt = $pdo->prepare(
-                'SELECT id, id_number, username, first_name, last_name, email, password,
-                        role, is_verified, failed_attempts, lock_tier, locked_until,
-                        GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), locked_until)) AS lock_left
-                   FROM users WHERE username = ?'
-            );
-            $stmt->execute([$typed]);
-            $user = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+            $user = find_account($pdo, $typed);
 
             if ($user === null) {
                 // Same message, no alert email, one more mark against the IP.
@@ -86,50 +103,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ip_register_failure($pdo, $ip, $SEED);
                 $error = 'Invalid username or password.';
                 $_SESSION['login_failures'] = ui_failures() + 1;
+                ui_failures_bump($typed);
             } elseif ((int) $user['lock_left'] > 0) {
                 // The lockout is a database rule: reloading changes nothing.
                 $lockLeft = (int) $user['lock_left'];
                 log_event($pdo, 'LOGIN_FAILED', $typed, $user['id_number'], 'Refused: account is locked');
-                $error = 'Too many failed attempts. Try again in '
-                       . max(1, (int) ceil($lockLeft / 60)) . ' minute(s).';
+                /* The countdown banner (#lockBanner) is the one and only notice,
+                   so it can tick down and clear itself (§8.3). */
                 http_response_code(429);
             } elseif (!password_verify($password, $user['password'])) {
-                // A lockout that has already run out starts a fresh count,
-                // but the tier already reached is remembered.
-                $previous = (int) $user['failed_attempts'];
-                if ($user['locked_until'] !== null && (int) $user['lock_left'] === 0) {
-                    $previous = 0;
-                }
+                [$tier, $seconds] = record_account_failure($pdo, $user, $SEED, $typed);
 
-                $failures = $previous + 1;
-                $tier     = lockout_tier_for($failures);
-
-                if ($tier > (int) $user['lock_tier']) {
-                    $seconds  = lockout_seconds($tier, $SEED);
+                if ($seconds > 0) {
+                    /* A tier was just reached: show the banner with the countdown
+                       instead of a second, static red alert that never clears. */
                     $lockLeft = $seconds;
-
-                    $pdo->prepare(
-                        'UPDATE users
-                            SET failed_attempts = ?, lock_tier = ?,
-                                locked_until = DATE_ADD(NOW(), INTERVAL ? SECOND)
-                          WHERE id_number = ?'
-                    )->execute([$failures, $tier, $seconds, $user['id_number']]);
-
-                    log_event($pdo, 'LOCKOUT_TIER_' . $tier, $typed, $user['id_number'], $failures . ' consecutive failures');
-                    send_lockout_alert($pdo, $user, $failures, $tier, $typed);
-
-                    $error = 'Too many failed attempts. Your account is locked for '
-                           . $seconds . ' second(s).';
                 } else {
-                    $pdo->prepare('UPDATE users SET failed_attempts = ? WHERE id_number = ?')
-                        ->execute([$failures, $user['id_number']]);
                     $error = 'Invalid username or password.';
                 }
 
                 log_event($pdo, 'LOGIN_FAILED', $typed, $user['id_number'], 'Wrong password');
                 ip_register_failure($pdo, $ip, $SEED);
                 $_SESSION['login_failures'] = ui_failures() + 1;
+                ui_failures_bump($typed);
             } elseif ((int) $user['is_verified'] !== 1) {
+                // The password was right: the "wrong password" counter is done.
+                $_SESSION['login_failures'] = 0;
+                ui_failures_clear($typed);
+
                 // The password is right, so this is the owner — send the
                 // registration code again instead of saying anything else.
                 $otp = otp_issue($pdo, $user['id_number'], 'register', $SEED);
@@ -154,6 +155,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: verify.php');
                 exit;
             } else {
+                // The password was right: the "wrong password" counter is done.
+                $_SESSION['login_failures'] = 0;
+                ui_failures_clear($typed);
+
                 $otp = otp_issue($pdo, $user['id_number'], 'login', $SEED);
 
                 if ($otp['code'] === null) {
@@ -256,7 +261,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         log_event($pdo, 'LOGIN_SUCCESS', $user['username'], $user['id_number'], 'Password and OTP accepted');
 
-                        header('Location: index.php');
+                        // Flow: an admin opens the management panel, a customer
+                        // opens the customer page (the public home page).
+                        header('Location: ' . ($user['role'] === 'admin' ? 'admin.php' : 'index.php'));
                         exit;
                     }
                 } else {
@@ -278,6 +285,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $lastTyped  = $typed !== '' ? $typed : (string) ($_SESSION['login_last_username'] ?? '');
 $failCount  = $lastTyped !== '' ? login_failure_count($pdo, $lastTyped) : 0;
 $showForgot = max(ui_failures(), $failCount) >= $SEED['fails_before_forgot'];
+
+/* §8.3 — the countdown must survive a reload. Rather than trusting the session,
+   ask the database how long is really left on this account's lock, so a page
+   refresh (or clearing cookies) still shows the true remaining seconds and
+   keeps the Log-in button and the register link disabled. */
+if ($lockLeft === 0 && $lastTyped !== '') {
+    $lockedAccount = find_account($pdo, $lastTyped);
+
+    if ($lockedAccount !== null) {
+        $lockLeft = (int) $lockedAccount['lock_left'];
+    }
+}
 ?>
 <?php page_start('Log-in — ' . $CONFIG['app']['name']); ?>
 <?php site_header('login'); ?>
@@ -331,19 +350,104 @@ $showForgot = max(ui_failures(), $failCount) >= $SEED['fails_before_forgot'];
 
 <?php else: ?>
 <main class="auth-main">
+
+    <!-- ── Night-ride intro (PRESENTATION ONLY — every security check on this
+         page is unchanged): the page opens dark, real cyclists ride the road,
+         the camera crashes into the login page and the card appears out of the
+         impact. The video is muted/autoplay; the crash itself is pure CSS. ── -->
+    <div class="ride-scene" aria-hidden="true">
+        <!-- Real cycling footage (muted, autoplay, no controls). It rides for
+             ~1.9s, then the camera CRASHES: flash, shake, and the login card
+             appears out of the impact. Falls back to the page background when
+             videos or motion are not available. -->
+        <video class="ride-video" src="images/ride-intro.mp4" autoplay muted playsinline
+               preload="auto" tabindex="-1" disablepictureinpicture></video>
+        <div class="ride-night"></div>
+
+        <!-- crash effects -->
+        <span class="ride-flash"></span>
+        <span class="ride-ring"></span>
+        <span class="ride-dust d1"></span>
+        <span class="ride-dust d2"></span>
+        <span class="ride-dust d3"></span>
+    </div>
+    <!-- ── LEFT PANEL: cyclists photo + branding ── -->
     <section class="auth-hero">
-        <h1>Welcome back.<br><span>Ride protected.</span></h1>
-        <p>Log in to reserve a bike and see your rental records. Two steps: your password, then a six-digit code sent to your email.</p>
-        <ul>
-            <li><i class="fa-solid fa-shield-halved"></i><span>A short lockout follows repeated failures, and the owner is warned by email.</span></li>
-            <li><i class="fa-solid fa-key"></i><span>No session is created until the emailed code is accepted.</span></li>
-            <li><i class="fa-solid fa-bicycle"></i><span>Mountain, road, electric or hybrid — your next ride is one log-in away.</span></li>
-        </ul>
+        <!-- Corner accent stripes -->
+        <div class="hero-stripe-tl" aria-hidden="true"></div>
+        <div class="hero-stripe-br" aria-hidden="true"></div>
+
+        <!-- Top: Logo + tagline -->
+        <div class="auth-hero-top">
+            <a href="index.php" class="auth-hero-brand">
+                <!-- V checkmark logo -->
+                <svg viewBox="0 0 46 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="lg1" x1="4" y1="2" x2="42" y2="38" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#ffffff"/>
+                            <stop offset="1" stop-color="#4cc0f5"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M5 6L18.5 33L41 5" stroke="url(#lg1)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <!-- Text block -->
+                <span class="auth-hero-brand-text">
+                    <!-- "VelocityVibe" + bike icon on one row -->
+                    <span class="auth-hero-name-row">
+                        Velocity<em>Vibe</em>
+                        <svg class="auth-hero-brand-bike" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="4.5" cy="15.5" r="3.5"/><circle cx="21.5" cy="15.5" r="3.5"/>
+                            <path d="M4.5 15.5 8.5 7h7l4 8.5"/><path d="M8 7h6"/>
+                        </svg>
+                    </span>
+                    <!-- Tagline below the name row -->
+                    <span class="auth-hero-tagline">Ride protected. Live stronger.</span>
+                    <!-- Hand-drawn blue swoosh under the tagline (mockup) -->
+                    <svg class="auth-hero-swoosh" viewBox="0 0 240 14" fill="none" preserveAspectRatio="none" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="swGrad" x1="0" y1="0" x2="240" y2="0" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#2b7cf7" stop-opacity="0"/>
+                                <stop offset=".35" stop-color="#2b7cf7"/>
+                                <stop offset="1" stop-color="#4cc0f5"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M2 10C60 3.5 150 1.5 238 6" stroke="url(#swGrad)" stroke-width="3.5" stroke-linecap="round"/>
+                    </svg>
+                </span>
+            </a>
+        </div>
+
+        <!-- Bottom: trust badge -->
+        <div class="auth-hero-bottom">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.75 20 6v5.6c0 4.9-3.4 8.4-8 9.65-4.6-1.25-8-4.75-8-9.65V6z"/>
+                <path d="M8.6 11.9l2.5 2.5 4.4-4.9"/>
+            </svg>
+            Your Health. Our Priority.
+        </div>
     </section>
 
-    <section class="card narrow">
-        <h2>Log in</h2>
-        <p class="card-sub">Fields marked <span class="text-danger">*</span> are required.</p>
+    <!-- ── RIGHT PANEL: login card ── -->
+    <section class="card">
+
+        <!-- Small logo inside card -->
+        <div class="card-logo">
+            <svg class="card-v" viewBox="0 0 46 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="lg2" x1="4" y1="2" x2="42" y2="38" gradientUnits="userSpaceOnUse">
+                        <stop stop-color="#1a66f0"/><stop offset="1" stop-color="#4cc0f5"/>
+                    </linearGradient>
+                </defs>
+                <path d="M5 6L18.5 33L41 5" stroke="url(#lg2)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <svg class="card-bike" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="4.5" cy="15.5" r="3.5"/><circle cx="21.5" cy="15.5" r="3.5"/>
+                <path d="M4.5 15.5 8.5 7h7l4 8.5"/><path d="M8 7h6"/>
+            </svg>
+        </div>
+
+        <h2>Welcome to Velocity Rides</h2>
+        <p class="card-sub">Login to continue your journey</p>
 
         <?php echo alert_box($error); ?>
 
@@ -355,8 +459,7 @@ $showForgot = max(ui_failures(), $failCount) >= $SEED['fails_before_forgot'];
 
         <?php if ($ipLeft > 0): ?>
             <div class="alert alert-error">
-                This network is blocked after too many failed attempts. Try again in
-                <?php echo max(1, (int) ceil($ipLeft / 60)); ?> minute(s).
+                This network is blocked. Try again in <?php echo max(1, (int) ceil($ipLeft / 60)); ?> minute(s).
             </div>
         <?php endif; ?>
 
@@ -368,66 +471,122 @@ $showForgot = max(ui_failures(), $failCount) >= $SEED['fails_before_forgot'];
             <div class="alert alert-ok">You have been logged out.</div>
         <?php endif; ?>
 
+        <?php
+        /* §8.2 — a VISIBLE attempt counter (display only; the lockout itself is
+           still the database rule in php/lockout.php). It shows how many times
+           the password has been wrong so far and how many tries are left
+           before the account locks (3 consecutive failures = tier 1). */
+        $tries = min(3, ui_failures_for($lastTyped));
+        /* After the third wrong attempt the counter has done its job: it is
+           hidden and cleared, so the next attempt starts again at one instead
+           of sitting on "3 attempts" forever. The real lockout (where the
+           account exists) is still the database rule in php/lockout.php and
+           shows its own "account locked" banner. */
+        if ($tries >= 3) {
+            ui_failures_clear($lastTyped);
+            $tries = 0;
+        }
+        /* Only right after a failed attempt that produced a red alert — never on
+           a plain reload, a successful log-in or a logged-out page, so the
+           counter cannot linger once the password is finally accepted. */
+        if ($lockLeft === 0 && $tries > 0
+            && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
+            && is_string($error) && $error !== ''):
+            $leftTries = max(0, 3 - $tries);
+        ?>
+        <div class="try-meter" role="status">
+            <span class="try-meter-label">Wrong password</span>
+            <span class="try-dots" aria-hidden="true">
+                <?php for ($dot = 1; $dot <= 3; $dot++): ?><i class="<?php echo $dot <= $tries ? 'is-on' : ''; ?>"></i><?php endfor; ?>
+            </span>
+            <span class="try-meter-text">
+                <?php echo (int) $tries; ?> attempt<?php echo $tries === 1 ? '' : 's'; ?>
+                <?php if ($leftTries > 0): ?>&middot; <?php echo (int) $leftTries; ?> left before lock<?php else: ?>&middot; next one locks the account<?php endif; ?>
+            </span>
+        </div>
+        <?php endif; ?>
+
         <form id="loginForm" method="post" action="login.php" novalidate>
             <?php echo csrf_field(); ?>
             <input type="hidden" name="action" value="password">
 
             <div class="form-grid is-one-column">
-                <?php
-                echo form_field('username', 'Username', [
-                    'required' => true,
-                    'value'    => $typed,
-                    'error'    => $errors['username'] ?? null,
-                    'full'     => true,
-                    'attrs'    => 'autocomplete="username"',
-                ]);
-                ?>
 
+                <!-- Username field with icon -->
                 <div class="field full">
-                    <label for="password">Password<span class="req" aria-hidden="true">*</span></label>
-                    <div class="pass-row">
-                        <input type="password" id="password" name="password" required
-                               autocomplete="current-password"
+                    <div class="input-wrap">
+                        <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <input type="text" id="username" name="username"
+                               placeholder="Username or Email"
+                               value="<?php echo e($typed); ?>"
+                               required autocomplete="username"
+                               class="<?php echo isset($errors['username']) ? 'is-bad' : ''; ?>">
+                    </div>
+                    <?php if (isset($errors['username'])): ?>
+                        <div class="error"><?php echo e($errors['username']); ?></div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Password field with icon + toggle -->
+                <div class="field full">
+                    <div class="input-wrap pass-row">
+                        <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+                        <input type="password" id="password" name="password"
+                               placeholder="Password"
+                               required autocomplete="current-password"
                                class="<?php echo isset($errors['password']) ? 'is-bad' : ''; ?>">
-                        <button type="button" class="pass-toggle" id="togglePassword"
-                                aria-label="Show password">Show</button>
+                        <button type="button" class="pass-toggle" id="togglePassword" aria-label="Show password">
+                            <!-- crossed-out eye = password is hidden (default) -->
+                            <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                            <!-- open eye = password is visible -->
+                            <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
                     </div>
                     <?php if (isset($errors['password'])): ?>
                         <div class="error"><?php echo e($errors['password']); ?></div>
                     <?php endif; ?>
                 </div>
 
+                <!-- Remember me + Forgot password row -->
+                <div class="field full login-meta-row">
+                    <label class="remember-label">
+                        <input type="checkbox" name="remember" value="1"> Remember me
+                    </label>
+                    <?php if ($showForgot): ?>
+                        <a href="forgot_password.php" class="forgot-link">Forgot Password?</a>
+                    <?php endif; ?>
+                </div>
+
+                <!-- CAPTCHA -->
                 <div class="field full">
-                    <label for="captcha">Type the characters in the image<span class="req" aria-hidden="true">*</span></label>
                     <div class="captcha-row">
                         <?php echo captcha_img_tag(); ?>
-                        <input type="text" id="captcha" name="captcha" required autocomplete="off" maxlength="6"
-                               class="<?php echo isset($errors['captcha']) ? 'is-bad' : ''; ?>"
-                               placeholder="6 characters">
+                        <input type="text" id="captcha" name="captcha" required
+                               autocomplete="off" maxlength="6"
+                               placeholder="Type the characters"
+                               class="<?php echo isset($errors['captcha']) ? 'is-bad' : ''; ?>">
                     </div>
                     <?php if (isset($errors['captcha'])): ?>
                         <div class="error"><?php echo e($errors['captcha']); ?></div>
                     <?php endif; ?>
                 </div>
 
+                <!-- Submit button -->
                 <div class="field full">
                     <button type="submit" class="btn" id="loginBtn"
-                            <?php echo ($lockLeft > 0 || $ipLeft > 0) ? 'disabled' : ''; ?>>Log in</button>
+                            <?php echo ($lockLeft > 0 || $ipLeft > 0) ? 'disabled' : ''; ?>>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                        Log In
+                    </button>
                 </div>
+
             </div>
         </form>
 
+        <!-- Footer links -->
         <div class="card-footer">
-            <?php if ($showForgot): ?>
-                <p class="forgot-line">
-                    <a href="forgot_password.php">Forgot Password? Reset Here</a>
-                </p>
-            <?php endif; ?>
-            <p>
-                No account yet?
-                <a href="register.php" id="registerLink"
-                   <?php echo ($lockLeft > 0 || $ipLeft > 0) ? 'class="is-disabled" aria-disabled="true"' : ''; ?>>Please register here</a>
-            </p>
+            <p>Don't have an account? <a href="register.php" id="registerLink"
+               <?php echo ($lockLeft > 0 || $ipLeft > 0) ? 'class="is-disabled" aria-disabled="true"' : ''; ?>>Register here</a></p>
         </div>
     </section>
 </main>

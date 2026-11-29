@@ -1,0 +1,6 @@
+# ---------------------------------------------------------------
+# protection 11 — the table definitions are for the installer,
+# never for a browser. Downloading schema.sql would hand an
+# attacker the whole map of the database.
+# ---------------------------------------------------------------
+Require all denied

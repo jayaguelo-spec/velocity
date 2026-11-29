@@ -5,6 +5,29 @@ Velocity Rides is a sleek, modern, and responsive Bike Rental Web Application bu
 
 ---
 
+## 2.3 Security settings
+
+The updated handout removed the student-number formulas. The project uses the same fixed values as every other student — no `D1`, `D2` or modulus is computed anywhere.
+
+| Parameter | Value |
+|---|---|
+| Minimum username length | **6 characters** |
+| Maximum username length | **20 characters** |
+| Minimum password length | **8 characters** |
+| Maximum length of each name field | **50 characters** |
+| Failed log-ins before "Forgot Password?" appears | **2** |
+| Lockout tier 1 (3 consecutive failures) | **15 seconds** |
+| Lockout tier 2 (3 more failures) | **30 seconds** |
+| Lockout tier 3 (3 more failures) | **60 seconds** |
+| OTP expiry | **5 minutes** |
+| Idle session timeout | **15 minutes** |
+| IP block threshold | **10 failures in 10 minutes** (blocked for 10 minutes) |
+| Security questions | The user picks **3 different questions** from the bank in section 5. |
+
+All values above live in `php/seed.php` (`seed_params()`), so every page reads the same source.
+
+---
+
 ## 🛠️ Technology Stack & Features
 
 *   **Frontend**: Semantic HTML5, Vanilla CSS3 (custom HSL color palette, responsive design, glassmorphism, transitions), and Vanilla JavaScript.
@@ -43,7 +66,7 @@ velocity_rides/
 │   └── manage_rental.php       # Admin Rental CRUD action scripts
 ├── index.php                   # Customer Catalogue & Booking Portal
 ├── admin.php                   # Administrative Dashboard
-├── login.php                   # Sign-in page (5-attempt lockout)
+├── login.php                   # Sign-in page (progressive 3/6/9 lockout)
 ├── register.php                # Customer registration
 ├── logout.php                  # Session destroy handler
 └── DOCUMENTATION.md            # Project description & usage guide

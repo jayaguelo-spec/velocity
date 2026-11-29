@@ -4,7 +4,7 @@
  *
  * Three ideas live here:
  *   1. Progressive tiers: the 3rd, 6th and 9th consecutive failure each lock the
- *      account for a seeded number of seconds.
+ *      account for a fixed number of seconds (php/seed.php).
  *   2. IP blocking: too many failures from one machine, across ANY username,
  *      blocks that machine for ten minutes.
  *   3. Security alerts (section 9): the owner is told once per tier, never once
@@ -36,7 +36,7 @@ function lockout_tier_for(int $failures): int
     return $tier;
 }
 
-/** The seeded number of seconds for a tier. */
+/** The fixed number of seconds for a tier. */
 function lockout_seconds(int $tier, array $seed): int
 {
     switch ($tier) {
@@ -74,7 +74,7 @@ function ip_block_apply(PDO $pdo, string $ip, int $seconds, int $failures): void
 }
 
 /**
- * Count one failure against this IP and block it when the seeded threshold is
+ * Count one failure against this IP and block it when the fixed threshold is
  * reached. Returns true only when the block was applied by this call.
  */
 function ip_register_failure(PDO $pdo, string $ip, array $seed): bool
@@ -124,6 +124,67 @@ function login_failure_count(PDO $pdo, string $usernameTyped): int
     $stmt->execute([$usernameTyped, $since]);
 
     return (int) $stmt->fetchColumn();
+}
+
+/**
+ * The account row plus its live lock state, or null when the username is free.
+ */
+function find_account(PDO $pdo, string $username): ?array
+{
+    $stmt = $pdo->prepare(
+        'SELECT id, id_number, username, first_name, last_name, email, password,
+                role, is_verified, failed_attempts, lock_tier, locked_until,
+                GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), locked_until)) AS lock_left
+           FROM users WHERE username = ?'
+    );
+    $stmt->execute([$username]);
+
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    return $row ?: null;
+}
+
+/**
+ * Add one failure to an account and lock it when a tier is reached.
+ *
+ * Shared by the log-in page and the security-question step of Forgot Password,
+ * because section 10 says a wrong answer counts toward the same lockout.
+ *
+ * @return array{0:int,1:int}  [tier just reached (0 = none), seconds locked]
+ */
+function record_account_failure(PDO $pdo, array $user, array $seed, string $usernameTyped): array
+{
+    // The count continues across lockouts, so tier 2 arrives after three MORE
+    // failures and tier 3 after three more again (section 8.3). Only a
+    // successful log-in or a password reset puts the counter back to zero.
+    $failures = (int) $user['failed_attempts'] + 1;
+    $tier     = lockout_tier_for($failures);
+
+    // After the last tier, keep locking for the same duration every three
+    // further failures instead of letting the attacker guess forever.
+    $escalated = $tier > (int) $user['lock_tier'];
+    $again     = (int) $user['lock_tier'] === 3 && $tier === 3 && $failures % 3 === 0;
+
+    if ($escalated || $again) {
+        $seconds = lockout_seconds($tier, $seed);
+
+        $pdo->prepare(
+            'UPDATE users
+                SET failed_attempts = ?, lock_tier = ?,
+                    locked_until = DATE_ADD(NOW(), INTERVAL ? SECOND)
+              WHERE id_number = ?'
+        )->execute([$failures, $tier, $seconds, $user['id_number']]);
+
+        log_event($pdo, 'LOCKOUT_TIER_' . $tier, $usernameTyped, $user['id_number'], $failures . ' consecutive failures');
+        send_lockout_alert($pdo, $user, $failures, $tier, $usernameTyped);
+
+        return [$tier, $seconds];
+    }
+
+    $pdo->prepare('UPDATE users SET failed_attempts = ? WHERE id_number = ?')
+        ->execute([$failures, $user['id_number']]);
+
+    return [0, 0];
 }
 
 /**

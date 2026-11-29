@@ -942,6 +942,12 @@ tr:hover td {
     gap: 0.5rem;
 }
 
+/* Protection 3 — delete/status actions are POST forms, not bare links */
+.inline-action {
+    display: inline;
+    margin: 0;
+}
+
 .btn-icon {
     width: 2rem;
     height: 2rem;
@@ -1236,3 +1242,174 @@ tr:hover td {
     background-color: var(--primary-light);
 }
 
+/* ==========================================
+   ADDED — handout §15: every style lives in css/,
+   never in a style="" attribute. These replace the
+   inline values that used to sit in admin.php and index.php.
+   ========================================== */
+.text-accent { color: var(--primary); }
+
+.btn:disabled,
+button.btn:disabled { cursor: not-allowed; }
+
+.btn-block { width: 100%; margin-top: 1rem; }
+
+.btn-sm { font-size: 0.8rem; padding: 0.4rem 0.8rem; }
+.btn-xs { font-size: 0.75rem; padding: 0.25rem 0.5rem; }
+.btn-xs.is-danger  { color: var(--danger); border-color: rgba(239, 68, 68, 0.2); }
+.btn-xs.is-success { background-color: var(--success-light); color: var(--success); }
+
+.cell-empty { text-align: center; color: var(--text-muted); }
+.cell-muted { font-size: 0.8rem; color: var(--text-muted); }
+.cell-sm    { font-size: 0.85rem; }
+.cell-sub   {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.bike-thumb {
+    width: 60px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+}
+
+.is-hidden { display: none; }
+
+.admin-menu-foot { margin-top: auto; padding-top: 2rem; }
+.admin-foot-btn {
+    width: 100%;
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.2);
+    margin-bottom: 0.5rem;
+}
+.admin-foot-btn.is-danger { color: #ef4444; border-color: rgba(239, 68, 68, 0.3); }
+
+/* ==========================================
+   ADDED — handout §8.4: the idle warning that
+   js/idle.js shows one minute before log-out.
+   ========================================== */
+/* Centered, presentation-ready version: the box sits in the middle of the
+   screen with a dimmed page behind it, so the countdown is unmissable. */
+.idle-warning {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 3000;
+    width: min(430px, calc(100vw - 2rem));
+    transform: translate(-50%, -50%);
+    padding: 3.15rem 1.75rem 1.55rem;
+    text-align: center;
+    border-radius: 22px;
+    border: 1px solid rgba(126, 176, 255, .34);
+    background:
+        radial-gradient(120% 90% at 50% -10%, rgba(56, 132, 255, .28), transparent 62%),
+        linear-gradient(180deg, #14294b 0%, #0b1b33 58%, #071224 100%);
+    color: #eaf2ff;
+    font-size: .95rem;
+    line-height: 1.5;
+    /* the huge spread paints the full-page dim without extra markup */
+    box-shadow:
+        0 0 0 100vmax rgba(4, 10, 20, .74),
+        0 30px 70px rgba(0, 0, 0, .6),
+        inset 0 1px 0 rgba(170, 210, 255, .14);
+    animation: idleIn .22s ease-out;
+}
+@keyframes idleIn {
+    from { opacity: 0; transform: translate(-50%, -46%) scale(.96); }
+}
+/* glowing clock badge */
+.idle-warning::before {
+    content: "";
+    position: absolute;
+    top: -34px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23dbeaff%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%207.5V12l3%201.8%22%2F%3E%3C%2Fsvg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 30px 30px;
+    background-color: #0b1b33;
+    border: 1px solid rgba(140, 190, 255, .55);
+    box-shadow: 0 0 0 6px rgba(8, 20, 38, .95), 0 0 0 7px rgba(90, 160, 255, .28),
+                0 0 34px rgba(56, 140, 255, .5);
+}
+.idle-warning p { margin: 0 0 1.2rem; color: #cfdff5; font-size: 1rem; }
+.idle-warning-count {
+    display: inline-block;
+    min-width: 2.1ch;
+    margin: 0 .18rem;
+    padding: .02rem .5rem;
+    border-radius: 9px;
+    background: rgba(56, 140, 255, .2);
+    border: 1px solid rgba(120, 180, 255, .38);
+    color: #9ecbff;
+    font-size: 1.3rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1.35;
+    vertical-align: -2px;
+    animation: idlePulse 1s ease-in-out infinite;
+}
+@keyframes idlePulse {
+    50% { background: rgba(56, 140, 255, .42); color: #d9ecff; }
+}
+.idle-actions {
+    display: flex;
+    gap: .55rem;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.idle-actions .btn {
+    margin-top: 0;
+    flex: 1 1 8rem;
+    height: 44px;
+    justify-content: center;
+    border-radius: 11px;
+    font-size: .86rem;
+    font-weight: 600;
+}
+.idle-actions .btn-outline {
+    color: #c6d9f3;
+    border: 1px solid rgba(134, 174, 244, .34);
+    background: rgba(255, 255, 255, .045);
+}
+.idle-actions .btn-outline:hover { background: rgba(255, 255, 255, .09); }
+
+
+/* =====================================================
+   §3.1 — the approved system name, ABOVE the header.
+   Shared by index.php (customer site) and admin.php.
+   ===================================================== */
+:root { --site-name-bar-h: 30px; }
+
+.site-name-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--site-name-bar-h);
+    padding: 0 1rem;
+    background: #0b1b3a;
+    color: #d6e6ff;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-align: center;
+}
+
+/* §3.1 — the copyright footer used by the admin panel */
+.site-footer-bar {
+    padding: 1.1rem 1rem;
+    background: #0b1b3a;
+    color: #c2d6f2;
+    font-size: 0.82rem;
+    text-align: center;
+    margin-top: auto;
+}

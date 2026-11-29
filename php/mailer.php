@@ -2,17 +2,43 @@
 /**
  * php/mailer.php — one place that sends email (handout section 6.4).
  *
+ * PHPMailer does the SMTP work. There is no Composer on the lab machines,
+ * so the library lives inside the project and its three files are required
+ * by hand:
+ *   php/PHPMailer/PHPMailer.php
+ *   php/PHPMailer/SMTP.php
+ *   php/PHPMailer/Exception.php
+ *
  * Two modes:
- *   smtp.enabled = true   -> real SMTP with STARTTLS and AUTH LOGIN
+ *   smtp.enabled = true   -> real SMTP through PHPMailer
  *                            (Gmail needs 2-Step Verification + an App Password)
  *   smtp.enabled = false  -> the message is written to velocity_logs/mail.log
  *                            so the flow can still be demonstrated offline
- *
- * PHPMailer is a drop-in replacement for smtp_send() if the lab later allows
- * composer; the rest of the project only ever calls send_mail().
  */
 
 require_once __DIR__ . '/config_loader.php';
+
+/** Where the PHPMailer library sits. */
+const PHPMAILER_DIR = __DIR__ . '/PHPMailer';
+
+/** The library is optional so the project still boots without it. */
+function phpmailer_available(): bool
+{
+    return is_file(PHPMAILER_DIR . '/PHPMailer.php')
+        && is_file(PHPMAILER_DIR . '/SMTP.php')
+        && is_file(PHPMAILER_DIR . '/Exception.php');
+}
+
+function phpmailer_load(): void
+{
+    if (!phpmailer_available()) {
+        throw new RuntimeException('PHPMailer is missing from php/PHPMailer/.');
+    }
+
+    require_once PHPMAILER_DIR . '/Exception.php';
+    require_once PHPMAILER_DIR . '/PHPMailer.php';
+    require_once PHPMAILER_DIR . '/SMTP.php';
+}
 
 /** Where the development copies of every message are kept (outside htdocs). */
 function mail_log_path(): string
@@ -32,8 +58,8 @@ function mail_debug(string $line): void
 /**
  * Send one HTML email.
  *
- * @return bool true when the message was handed to the SMTP server
- *              (or safely written to the log while SMTP is disabled).
+ * @return bool true when PHPMailer handed the message to the SMTP server
+ *              (or safely wrote it to the log while SMTP is disabled).
  */
 function send_mail(string $to, string $subject, string $htmlBody): bool
 {
@@ -44,89 +70,37 @@ function send_mail(string $to, string $subject, string $htmlBody): bool
         return true;
     }
 
-    $ok = smtp_send($to, $subject, $htmlBody, $smtp);
+    try {
+        phpmailer_load();
 
-    if (!$ok) {
-        mail_debug("SMTP FAILED\nTo: $to\nSubject: $subject");
-    }
+        $mail = new PHPMailer\PHPMailer\PHPMailer(true);
+        $mail->isSMTP();
+        $mail->Host       = $smtp['host'];
+        $mail->Port       = (int) $smtp['port'];
+        $mail->SMTPAuth   = true;
+        $mail->Username   = $smtp['user'];
+        $mail->Password   = $smtp['pass'];
+        $mail->SMTPSecure = ($smtp['secure'] ?? 'tls') === 'ssl'
+            ? PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
+            : PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->CharSet    = 'UTF-8';
+        $mail->Timeout    = 15;
 
-    return $ok;
-}
+        $mail->setFrom($smtp['from'], $smtp['from_name']);
+        $mail->addAddress($to);
+        $mail->isHTML(true);
+        $mail->Subject = $subject;
+        $mail->Body    = $htmlBody;
+        $mail->AltBody = trim(strip_tags(str_replace(['</p>', '<br>', '<br />'], "\n", $htmlBody)));
 
-/** Minimal SMTP client: EHLO, STARTTLS, AUTH LOGIN, DATA. */
-function smtp_send(string $to, string $subject, string $html, array $smtp): bool
-{
-    $host    = $smtp['host'];
-    $port    = (int) $smtp['port'];
-    $secure  = $smtp['secure'] ?? 'tls';
-    $timeout = 15;
+        $mail->send();
 
-    $remote = ($secure === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port;
-    $fp = @fsockopen($remote, $port, $errno, $errstr, $timeout);
-
-    if (!$fp) {
-        mail_debug("connect failed: $errstr ($errno)");
+        return true;
+    } catch (Throwable $ex) {
+        // Real reason goes to the private log, never to the visitor.
+        mail_debug("SMTP FAILED\nTo: $to\nSubject: $subject\nReason: " . $ex->getMessage());
         return false;
     }
-
-    stream_set_timeout($fp, $timeout);
-
-    $read = function () use ($fp): string {
-        $data = '';
-        while (($line = fgets($fp, 515)) !== false) {
-            $data .= $line;
-            if (isset($line[3]) && $line[3] === ' ') {
-                break;
-            }
-        }
-        return $data;
-    };
-
-    $cmd = function (string $command, array $expect = [250, 220, 235, 334, 354]) use ($fp, $read): bool {
-        if ($command !== '') {
-            fwrite($fp, $command . "\r\n");
-        }
-        $code = (int) substr($read(), 0, 3);
-        return in_array($code, $expect, true);
-    };
-
-    if (!$cmd('', [220])) { fclose($fp); return false; }
-
-    $hostname = $_SERVER['SERVER_NAME'] ?? 'localhost';
-    $cmd('EHLO ' . $hostname, [250]);
-
-    if ($secure === 'tls') {
-        if (!$cmd('STARTTLS', [220])) { fclose($fp); return false; }
-        if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
-            fclose($fp);
-            return false;
-        }
-        $cmd('EHLO ' . $hostname, [250]);
-    }
-
-    $cmd('AUTH LOGIN', [334]);
-    $cmd(base64_encode($smtp['user']), [334]);
-    if (!$cmd(base64_encode($smtp['pass']), [235])) { fclose($fp); return false; }
-
-    $from = $smtp['from'];
-    $cmd('MAIL FROM:<' . $from . '>', [250]);
-    if (!$cmd('RCPT TO:<' . $to . '>', [250, 251])) { fclose($fp); return false; }
-    $cmd('DATA', [354]);
-
-    $headers = 'From: ' . mb_encode_mimeheader($smtp['from_name']) . ' <' . $from . '>' . "\r\n"
-             . 'To: <' . $to . '>' . "\r\n"
-             . 'Subject: ' . mb_encode_mimeheader($subject) . "\r\n"
-             . 'MIME-Version: 1.0' . "\r\n"
-             . 'Content-Type: text/html; charset=UTF-8' . "\r\n"
-             . 'Date: ' . date('r') . "\r\n";
-
-    $body = str_replace("\n.", "\n..", $html);
-    $cmd($headers . "\r\n" . $body . "\r\n.", [250]);
-
-    $cmd('QUIT', [221]);
-    fclose($fp);
-
-    return true;
 }
 
 /**

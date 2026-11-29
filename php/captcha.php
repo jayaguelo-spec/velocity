@@ -59,7 +59,106 @@ function captcha_img_tag(): string
          . 'title="New puzzle">&#8635;</button>';
 }
 
-/** The SVG itself — used by captcha_image.php. */
+/** True when GD can draw the puzzle (section 7, option B — PHP GD). */
+function captcha_gd_ready(): bool
+{
+    return extension_loaded('gd') && function_exists('imagecreatetruecolor');
+}
+
+/**
+ * A bold TrueType face for the characters. The first file that exists wins;
+ * an empty string means "fall back to the SVG drawing".
+ */
+function captcha_font_path(): string
+{
+    static $font = null;
+
+    if ($font !== null) {
+        return $font;
+    }
+
+    $candidates = [
+        'C:\\Windows\\Fonts\\arialbd.ttf',
+        'C:\\Windows\\Fonts\\arial.ttf',
+        'C:\\Windows\\Fonts\\segoeuib.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    ];
+
+    $font = '';
+    foreach ($candidates as $file) {
+        if (is_file($file) && is_readable($file)) {
+            $font = $file;
+            break;
+        }
+    }
+
+    return $font;
+}
+
+/**
+ * The PNG itself — used by captcha_image.php when GD is available.
+ *
+ * 6 characters, noise lines, noise dots and a random tilt on every letter,
+ * the same rules as the SVG version it replaces.
+ */
+function captcha_png(string $code): string
+{
+    $w = 220;
+    $h = 60;
+
+    $img = imagecreatetruecolor($w, $h);
+    imageantialias($img, true);
+
+    $bg = imagecolorallocate($img, 11, 27, 44);          // #0b1b2c
+    imagefilledrectangle($img, 0, 0, $w, $h, $bg);
+
+    // Noise lines.
+    for ($i = 0; $i < 7; $i++) {
+        $line = imagecolorallocatealpha(
+            $img,
+            random_int(60, 120),
+            random_int(150, 230),
+            255,
+            random_int(60, 95)
+        );
+        imagesetthickness($img, random_int(1, 2));
+        imageline($img, random_int(0, $w), random_int(0, $h), random_int(0, $w), random_int(0, $h), $line);
+    }
+    imagesetthickness($img, 1);
+
+    // Noise dots.
+    $dot = imagecolorallocatealpha($img, 120, 200, 255, random_int(80, 110));
+    for ($i = 0; $i < 45; $i++) {
+        imagesetpixel($img, random_int(0, $w - 1), random_int(0, $h - 1), $dot);
+    }
+
+    // The characters, each one tilted a little differently.
+    $font  = captcha_font_path();
+    $ink   = imagecolorallocate($img, 127, 212, 255);     // #7fd4ff
+    $x     = 20;
+
+    for ($i = 0; $i < strlen($code); $i++) {
+        imagettftext(
+            $img,
+            random_int(24, 29),                            // point size
+            random_int(-20, 20),                           // tilt in degrees
+            $x,
+            random_int(42, 50),                            // baseline
+            $ink,
+            $font,
+            $code[$i]
+        );
+        $x += 31;
+    }
+
+    ob_start();
+    imagepng($img);
+    imagedestroy($img);
+
+    return (string) ob_get_clean();
+}
+
+/** The SVG fallback — used only when GD or a TrueType font is missing. */
 function captcha_svg(string $code): string
 {
     $w = 220;

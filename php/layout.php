@@ -70,7 +70,11 @@ function page_start(string $title, string $bodyClass = 'auth-page', bool $css = 
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . e($title) . '</title>';
     if ($css) {
-        echo '<link rel="stylesheet" href="css/auth.css">';
+        echo '<link rel="stylesheet" href="css/auth.css?v=' . @filemtime(__DIR__ . '/../css/auth.css') . '">';
+    }
+    if (is_logged_in()) {
+        /* Log-out confirmation dialog (js/logout.js) */
+        echo '<link rel="stylesheet" href="css/logout.css">';
     }
     echo '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">';
     echo '</head><body class="' . e($bodyClass) . '">';
@@ -87,10 +91,31 @@ function page_end(array $scripts = []): void
     echo '<footer class="site-footer">&copy; ' . date('Y') . ' ' . e($owner) . '. All rights reserved.</footer>';
 
     foreach ($scripts as $src) {
-        echo '<script src="' . e($src) . '" defer></script>';
+        /* ?v=mtime busts the browser cache, so a fixed script (e.g. the eye
+           toggle on the Change Password page) is never served from an old copy. */
+        $ver = @filemtime(__DIR__ . '/../' . $src);
+        echo '<script src="' . e($src) . ($ver ? '?v=' . $ver : '') . '" defer></script>';
+    }
+
+    if (is_logged_in()) {
+        /* Log-out confirmation dialog; js/logout.js ignores a second load. */
+        echo '<script src="js/logout.js" defer></script>';
     }
 
     echo '</body></html>';
+}
+
+/**
+ * The Show/Hide eye — the very same control as on the log-in page, so the two
+ * forms behave and look alike (js/register.js flips the input type).
+ */
+function password_toggle(string $targetId): string
+{
+    return '<button type="button" class="pass-toggle" data-toggle-for="' . e($targetId) . '"'
+         . ' aria-label="Show password">'
+         . '<svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+         . '<svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+         . '</button>';
 }
 
 /**
@@ -142,13 +167,18 @@ function form_field(string $name, string $label, array $o = []): string
         }
         $html .= '</select>';
     } else {
-        $html .= '<input type="' . e($type) . '" id="' . e($id) . '" name="' . e($name) . '"'
+        $input = '<input type="' . e($type) . '" id="' . e($id) . '" name="' . e($name) . '"'
                . ' value="' . e($value) . '" placeholder="' . e($placeholder) . '"'
                . (!empty($o['maxlength']) ? ' maxlength="' . (int) $o['maxlength'] . '"' : '')
                . ($dataLabel !== '' ? ' data-label="' . e($dataLabel) . '"' : '')
                . ($required ? ' required' : '')
                . ($inputClass !== '' ? ' class="' . e($inputClass) . '"' : '')
                . ' ' . $attrs . '>';
+
+        /* A password box may carry the Show/Hide eye (option "toggle"). */
+        $html .= ($type === 'password' && !empty($o['toggle']))
+            ? '<div class="pass-row">' . $input . password_toggle($id) . '</div>'
+            : $input;
     }
 
     if ($error) {

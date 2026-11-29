@@ -1,9 +1,29 @@
 <?php
-session_start();
-require_once '../config/db.php';
+/**
+ * api/manage_rental.php — booking status actions.
+ *
+ * Section 13.1: the same gate as admin.php, so these endpoints cannot be used
+ * to change data without an admin session (typing the URL is refused too).
+ *
+ * Protection 3: status changes and deletions are POSTs that carry this
+ * session's CSRF token — a typed URL or a link from another site changes
+ * nothing.
+ */
 
-$action = $_GET['action'] ?? '';
-$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+require_once __DIR__ . '/../php/bootstrap.php';
+
+require_login('../login.php');
+require_admin($pdo);
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header("Location: ../admin.php");
+    exit();
+}
+
+csrf_verify($pdo);
+
+$action = $_POST['action'] ?? $_GET['action'] ?? '';
+$id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
 
 if (!$id) {
     $_SESSION['error'] = "Invalid rental reservation ID.";
@@ -14,7 +34,7 @@ if (!$id) {
 try {
     // 1. UPDATE STATUS ACTION
     if ($action === 'status') {
-        $status = $_GET['status'] ?? '';
+        $status = $_POST['status'] ?? '';
         
         $validStatuses = ['Pending', 'Active', 'Completed', 'Cancelled'];
         if (!in_array($status, $validStatuses)) {
@@ -81,7 +101,15 @@ try {
         $_SESSION['success'] = "Rental record deleted/archived successfully.";
     }
 
+} catch (PDOException $e) {
+    // Protection 10: a database error is logged privately, never printed.
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    error_log('[MANAGE_RENTAL] ' . $e->getMessage());
+    $_SESSION['error'] = "Action failed. Please try again.";
 } catch (Exception $e) {
+    // Business rules are our own words, so they are safe to show.
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }

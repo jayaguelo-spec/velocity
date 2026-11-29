@@ -49,7 +49,9 @@ function otp_issue(PDO $pdo, string $userRef, string $purpose, array $seed): arr
     );
     $stmt->execute([$userRef, $purpose]);
 
-    if ((int) $stmt->fetchColumn() > OTP_RESEND_LIMIT) {
+    // The count below already includes the code being requested, so the
+    // limit is reached at three codes, not after three resends.
+    if ((int) $stmt->fetchColumn() >= OTP_RESEND_LIMIT) {
         return ['code' => null, 'error' => 'You have requested too many codes. Please try again in 15 minutes.'];
     }
 

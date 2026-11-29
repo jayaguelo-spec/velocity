@@ -1,0 +1,40 @@
+# ---------------------------------------------------------------
+# Velocity Rides — server-level hardening (protection 11 and 12).
+# Apache 2.4 (XAMPP). Every rule here repeats, at the web-server
+# level, a promise the PHP code already keeps.
+# ---------------------------------------------------------------
+
+# A browser may not list a folder. Nobody browses /images or /php
+# looking for something to open.
+Options -Indexes
+
+# Handout §15 — a folder of source files opened in the address bar must
+# answer "Page Not Found." A plain 403 would confirm that the folder
+# exists. RedirectMatch runs before any of the deeper rules, so php/
+# and database/ answer 404 while their own .htaccess files keep
+# "Require all denied" as a backstop.
+RedirectMatch 404 "^/.*/php/"
+RedirectMatch 404 "^/.*/database/"
+
+# Files that are never meant to be downloaded. The tables are in
+# database/, the journal and notes are Markdown, the logs live above
+# the web root but a stray copy must still be refused.
+<FilesMatch "\.(sql|md|log|ini|bak|old|env)$">
+    Require all denied
+</FilesMatch>
+
+# Dotfiles (.git, .gitignore, this file) stay private.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Protection 12 — php/bootstrap.php already sends these headers on every
+# PHP page. setifempty checks the headers_out table (where PHP's own headers
+# land) and only fills the header in for static files, so a response never
+# carries the same header twice. "always" must not be used here: it writes to
+# err_headers_out, which PHP headers never reach, and the header is duplicated.
+<IfModule mod_headers.c>
+    Header setifempty X-Frame-Options "DENY"
+    Header setifempty X-Content-Type-Options "nosniff"
+    Header setifempty Referrer-Policy "same-origin"
+</IfModule>

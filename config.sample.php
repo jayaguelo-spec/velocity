@@ -14,14 +14,20 @@
 return [
     'app' => [
         'name'      => 'Velocity Rides Bike Rental System',
+        // §3.1 — your name as it must appear in the footer:
+        //   © 2026 <owner>. All rights reserved.
+        'owner'     => 'Jay Aguelo',
         'timezone'  => 'Asia/Manila',
         'base_url'  => 'http://localhost/Velocity%20Rides%20(Bike%20Rental%20System)',
 
-        // ---- Seed (handout section 2.2) -------------------------
-        // D2 = last digit of student number, D1 = second-to-last.
-        // Example: 2023-00147 -> D1 = 4, D2 = 7
-        'seed_d1'   => 0,
-        'seed_d2'   => 0,
+        // Security settings are fixed by the updated handout (section 2.3)
+        // and live in php/seed.php — they no longer depend on the student number.
+
+        // §8.4 DEMO OVERRIDE — leave this at 0 for the official 15-minute idle
+        // timeout. Set it to a small number of seconds (e.g. 30) when you want
+        // to show the automatic log-out quickly, then put it back to 0 before
+        // you submit. This file is outside the web root and never committed.
+        'idle_timeout_seconds' => 0,
 
         // 32 raw bytes, base64 encoded. Generate with:
         //   php -r "echo base64_encode(random_bytes(32));"

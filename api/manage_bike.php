@@ -1,10 +1,23 @@
 <?php
-session_start();
-require_once '../config/db.php';
+/**
+ * api/manage_bike.php — fleet actions.
+ *
+ * Section 13.1: the same gate as admin.php, so these endpoints cannot be used
+ * to change data without an admin session (typing the URL is refused too).
+ *
+ * Protection 3: every action is a POST that carries this session's CSRF token,
+ * so another site cannot make the admin's browser create, edit or delete.
+ */
+
+require_once __DIR__ . '/../php/bootstrap.php';
+
+require_login('../login.php');
+require_admin($pdo);
 
 $action = $_GET['action'] ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify($pdo);
     
     // CREATE BIKE ACTION
     if ($action === 'create') {
@@ -41,7 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $_SESSION['success'] = "New bike '$name' added to inventory successfully.";
         } catch (PDOException $e) {
-            $_SESSION['error'] = "Failed to add bike: " . $e->getMessage();
+            // Protection 10: the real reason goes to the private log only.
+            error_log('[MANAGE_BIKE:create] ' . $e->getMessage());
+            $_SESSION['error'] = "Failed to add the bike. Please try again.";
         }
 
         header("Location: ../admin.php#bikes");
@@ -87,36 +102,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $_SESSION['success'] = "Bike details updated successfully.";
         } catch (PDOException $e) {
-            $_SESSION['error'] = "Failed to update bike: " . $e->getMessage();
+            // Protection 10: the real reason goes to the private log only.
+            error_log('[MANAGE_BIKE:update] ' . $e->getMessage());
+            $_SESSION['error'] = "Failed to update the bike. Please try again.";
         }
 
         header("Location: ../admin.php#bikes");
         exit();
     }
-}
 
-// GET/DELETE ACTIONS
-if ($action === 'delete') {
-    $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+    // DELETE BIKE ACTION
+    if ($action === 'delete') {
+        $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
 
-    if (!$id) {
-        $_SESSION['error'] = "Invalid bike ID for deletion.";
+        if (!$id) {
+            $_SESSION['error'] = "Invalid bike ID for deletion.";
+            header("Location: ../admin.php#bikes");
+            exit();
+        }
+
+        try {
+            // Query to check if bike was rented to revert details if needed, or simply delete it since DB handles cascade
+            $stmt = $pdo->prepare("DELETE FROM bikes WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+
+            $_SESSION['success'] = "Bike and its rental history deleted successfully.";
+        } catch (PDOException $e) {
+            // Protection 10: the real reason goes to the private log only.
+            error_log('[MANAGE_BIKE:delete] ' . $e->getMessage());
+            $_SESSION['error'] = "Failed to delete the bike. Please try again.";
+        }
+
         header("Location: ../admin.php#bikes");
         exit();
     }
-
-    try {
-        // Query to check if bike was rented to revert details if needed, or simply delete it since DB handles cascade
-        $stmt = $pdo->prepare("DELETE FROM bikes WHERE id = :id");
-        $stmt->execute([':id' => $id]);
-        
-        $_SESSION['success'] = "Bike and its rental history deleted successfully.";
-    } catch (PDOException $e) {
-        $_SESSION['error'] = "Failed to delete bike: " . $e->getMessage();
-    }
-
-    header("Location: ../admin.php#bikes");
-    exit();
 }
 
 // If no match, send back

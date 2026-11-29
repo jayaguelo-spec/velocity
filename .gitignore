@@ -22,3 +22,9 @@ _mail/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local scratch and build junk
+_tmp/
+__pycache__/
+*.pyc
+.qodo/

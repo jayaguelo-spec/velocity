@@ -296,6 +296,238 @@ document.addEventListener('DOMContentLoaded', () => {
         // Set initial active tab
         switchTab(defaultTab);
     }
+
+    // 6. Hero "Watch Video" — a short intro clip inside a modal
+    (function () {
+        const watchBtn = document.getElementById('watch-video-btn');
+        const introModal = document.getElementById('intro-modal');
+        if (!watchBtn || !introModal) { return; }
+
+        const realVideo = document.getElementById('intro-video');
+        const canvas = document.getElementById('intro-canvas');
+
+        /* If a real clip is supplied (images/video/intro.mp4) PHP renders a
+           <video>; otherwise this draws a 12-second motion intro from the
+           same photos the home page uses. */
+        const SHOTS = [
+            { src: 'images/cyclists_bg.jpg',   title: 'Velocity Rides', note: 'Rent \u00b7 Ride \u00b7 Explore' },
+            { src: 'images/mountain_bike.jpg', title: 'Mountain',       note: 'Built for the trail' },
+            { src: 'images/road_bike.jpg',     title: 'Road',           note: 'Made for speed' },
+            { src: 'images/electric_bike.jpg', title: 'Electric',       note: 'Go further, arrive fresh' },
+            { src: 'images/hybrid_bike.jpg',   title: 'Hybrid',         note: 'Every day, every street' }
+        ];
+        const SHOT_MS = 2400;
+        const FADE = 0.35;                       // part of a shot spent cross-fading
+        const TOTAL = SHOTS.length * SHOT_MS;
+
+        const toggleBtn = document.getElementById('intro-toggle');
+        const fillBar   = document.getElementById('intro-fill');
+        const timeLabel = document.getElementById('intro-time');
+
+        const ctx = canvas ? canvas.getContext('2d') : null;
+        const W = canvas ? canvas.width : 0;
+        const H = canvas ? canvas.height : 0;
+
+        let images  = [];
+        let loaded  = false;
+        let playing = false;
+        let offset  = 0;                         // milliseconds already played
+        let stamp   = 0;
+        let frameId = null;
+        let fresh   = false;                     // skip the fade-in on the very first frame
+
+        const clock = (ms) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+
+        function loadShots(done) {
+            let pending = SHOTS.length;
+
+            images = SHOTS.map(shot => {
+                const img = new Image();
+                const settle = () => {
+                    pending -= 1;
+                    if (pending === 0) { done(); }
+                };
+                img.onload = settle;
+                img.onerror = settle;
+                img.src = shot.src;
+                return img;
+            });
+        }
+
+        /* One shot, zoomed slowly from 1.05x to 1.14x with a gentle pan. */
+        function drawShot(index, elapsed, alpha) {
+            const img = images[index];
+            if (!img || !img.width) { return; }
+
+            const p = Math.min(1, Math.max(0, elapsed / SHOT_MS));
+            const scale = Math.max(W / img.width, H / img.height) * (1.05 + 0.09 * p);
+            const dw = img.width * scale;
+            const dh = img.height * scale;
+
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(img, (W - dw) / 2 + (p - 0.5) * 26, (H - dh) / 2, dw, dh);
+            ctx.globalAlpha = 1;
+        }
+
+        function drawCaption(shot, alpha) {
+            const scrim = ctx.createLinearGradient(0, H * 0.55, 0, H);
+            scrim.addColorStop(0, 'rgba(7, 15, 30, 0)');
+            scrim.addColorStop(1, 'rgba(7, 15, 30, 0.8)');
+
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = scrim;
+            ctx.fillRect(0, H * 0.55, W, H * 0.45);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 44px Poppins, "Segoe UI", system-ui, sans-serif';
+            ctx.fillText(shot.title, 56, H - 96);
+
+            ctx.fillStyle = 'rgba(226, 240, 255, 0.85)';
+            ctx.font = '500 22px Poppins, "Segoe UI", system-ui, sans-serif';
+            ctx.fillText(shot.note, 56, H - 56);
+            ctx.globalAlpha = 1;
+        }
+
+        function draw(now) {
+            if (!playing) { return; }
+
+            if (!stamp) { stamp = now; }
+            offset = (offset + (now - stamp)) % TOTAL;
+            stamp = now;
+
+            const index = Math.floor(offset / SHOT_MS);
+            const elapsed = offset - index * SHOT_MS;
+            const previous = (index + SHOTS.length - 1) % SHOTS.length;
+
+            let fade = Math.min(1, elapsed / (SHOT_MS * FADE));
+            if (fresh) {
+                fade = 1;                        // start on the first shot, not mid-blend
+                fresh = false;
+            }
+
+            ctx.clearRect(0, 0, W, H);
+            if (fade < 1) { drawShot(previous, SHOT_MS, 1 - fade); }
+            drawShot(index, elapsed, fade);
+            drawCaption(SHOTS[index], fade);
+
+            if (fillBar) { fillBar.style.width = (offset / TOTAL * 100).toFixed(2) + '%'; }
+            if (timeLabel) { timeLabel.textContent = clock(offset) + ' / ' + clock(TOTAL); }
+
+            frameId = requestAnimationFrame(draw);
+        }
+
+        function play() {
+            if (!ctx) { return; }
+
+            if (!loaded) {
+                loadShots(() => {
+                    loaded = true;
+                    play();
+                });
+                return;
+            }
+
+            if (playing) { return; }
+            playing = true;
+            stamp = 0;
+            if (toggleBtn) { toggleBtn.textContent = 'Pause'; }
+            frameId = requestAnimationFrame(draw);
+        }
+
+        function pause() {
+            playing = false;
+            stamp = 0;
+            if (frameId) {
+                cancelAnimationFrame(frameId);
+                frameId = null;
+            }
+            if (toggleBtn) { toggleBtn.textContent = 'Play'; }
+        }
+
+        watchBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            openModal('intro-modal');
+
+            if (realVideo) {
+                realVideo.currentTime = 0;
+                const started = realVideo.play();
+                if (started && started.catch) { started.catch(() => {}); }
+                return;
+            }
+
+            offset = 0;
+            fresh = true;
+            play();
+        });
+
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+                if (playing) { pause(); } else { play(); }
+            });
+        }
+
+        // Closing the modal stops the clip, however it was closed.
+        introModal.querySelectorAll('.modal-close, .modal-backdrop').forEach(closer => {
+            closer.addEventListener('click', () => {
+                pause();
+                if (realVideo) { realVideo.pause(); }
+            });
+        });
+    })();
+
+    // 7. Photos — fleet cards and the hero photo open bigger in a lightbox
+    (function () {
+        const photoModal = document.getElementById('photo-modal');
+        if (!photoModal) { return; }
+
+        const fullPhoto = document.getElementById('photo-full');
+        const modalTitle = document.getElementById('photo-modal-title');
+
+        const openPhoto = (src, name) => {
+            if (!src) { return; }
+
+            fullPhoto.src = src;
+            fullPhoto.alt = name || 'Photo';
+            if (modalTitle) { modalTitle.textContent = name || 'Photo'; }
+
+            openModal('photo-modal');
+        };
+
+        // Any element that carries data-photo (the fleet card images)
+        document.querySelectorAll('[data-photo]').forEach(opener => {
+            const activate = () => openPhoto(opener.getAttribute('data-photo'),
+                                             opener.getAttribute('data-photo-title'));
+
+            opener.addEventListener('click', activate);
+
+            if (opener.tagName !== 'BUTTON') {
+                opener.setAttribute('role', 'button');
+                opener.setAttribute('tabindex', '0');
+                opener.addEventListener('keydown', event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        activate();
+                    }
+                });
+            }
+        });
+
+        // The hero photo: a click anywhere on it opens it, except on the copy
+        // text, the links, the buttons and the alerts.
+        const hero = document.querySelector('.hero');
+        const heroPhoto = document.querySelector('.hero-photo[data-hero-photo]');
+
+        if (hero && heroPhoto) {
+            hero.addEventListener('click', event => {
+                if (event.target.closest('a, button, input, select, textarea, label, .alert, .hero-copy')) {
+                    return;
+                }
+
+                openPhoto(heroPhoto.getAttribute('data-hero-photo'),
+                          heroPhoto.getAttribute('data-photo-title'));
+            });
+        }
+    })();
 });
 
 // Global custom notification & confirm handlers
@@ -343,29 +575,39 @@ function showToast(message, type = 'success') {
 /**
  * Custom Confirmation Modal Trigger
  */
-function showConfirmModal(message, targetUrl) {
+function showConfirmModal(message, targetUrl, form) {
     const modal = document.getElementById('custom-confirm-modal');
     if (!modal) {
         // Fallback if modal HTML is not present
         if (confirm(message)) {
-            window.location.href = targetUrl;
+            if (form) {
+                form.submit();
+            } else {
+                window.location.href = targetUrl;
+            }
         }
         return;
     }
-    
+
     const messageEl = modal.querySelector('.custom-confirm-message');
     if (messageEl) {
         messageEl.textContent = message;
     }
-    
+
     const confirmBtn = document.getElementById('confirm-modal-yes');
     if (confirmBtn) {
         // Remove existing event listeners by cloning
         const newConfirmBtn = confirmBtn.cloneNode(true);
         confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
-        
+
         newConfirmBtn.addEventListener('click', () => {
-            window.location.href = targetUrl;
+            if (form) {
+                // Protection 3: the form is submitted as it stands, so the
+                // CSRF token travels with the action.
+                form.submit();
+            } else {
+                window.location.href = targetUrl;
+            }
         });
     }
     
@@ -381,14 +623,24 @@ function closeConfirmModal() {
     }
 }
 
-// Helper for deletion confirm check (called via inline onclick)
+// Helper for deletion confirm check (called via inline onclick / onsubmit)
 function confirmDelete(message, event) {
-    if (event) {
-        event.preventDefault();
-        const anchor = event.currentTarget || event.target.closest('a');
-        const targetUrl = anchor.getAttribute('href');
-        showConfirmModal(message, targetUrl);
+    if (!event) {
+        return false; // No event: never let the action through unconfirmed
     }
+
+    event.preventDefault();
+
+    const source = event.currentTarget || event.target;
+
+    // A link keeps its URL; a form (Protection 3) is submitted after confirmation.
+    if (source.tagName === 'FORM') {
+        showConfirmModal(message, null, source);
+    } else {
+        const anchor = source.closest('a') || source;
+        showConfirmModal(message, anchor.getAttribute('href'));
+    }
+
     return false; // Blocks immediate synchronous navigation
 }
 
@@ -402,9 +654,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const confirmCancelBtn = document.getElementById('confirm-modal-no');
     const confirmCloseBtn = document.getElementById('confirm-modal-close');
     const confirmBackdrop = document.getElementById('confirm-modal-backdrop');
-    
+
     if (confirmCancelBtn) confirmCancelBtn.addEventListener('click', closeConfirmModal);
     if (confirmCloseBtn) confirmCloseBtn.addEventListener('click', closeConfirmModal);
     if (confirmBackdrop) confirmBackdrop.addEventListener('click', closeConfirmModal);
 });
+
+/* Category card helper — moved here from index.php so that every line of
+   JavaScript lives in js/ (handout §15). */
+function filterCategory(cat) {
+    const button = document.querySelector('[data-filter="' + cat + '"]');
+    if (button) { button.click(); }
+}
 

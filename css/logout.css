@@ -1,0 +1,135 @@
+/* ---------------------------------------------------------------
+   css/logout.css — "Log out?" confirmation dialog.
+   Shared by the customer page, the admin panel and the security
+   dashboard (js/logout.js builds the markup).
+   --------------------------------------------------------------- */
+
+.vr-logout-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    background: rgba(10, 22, 44, .55);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .18s ease, visibility .18s ease;
+}
+
+.vr-logout-overlay.is-open {
+    opacity: 1;
+    visibility: visible;
+}
+
+.vr-logout-dialog {
+    width: 100%;
+    max-width: 25rem;
+    padding: 1.5rem 1.5rem 1.2rem;
+    border-radius: 16px;
+    background: #fff;
+    color: #1f2d45;
+    box-shadow: 0 24px 60px -20px rgba(7, 18, 40, .55);
+    font-family: inherit;
+    transform: translateY(10px) scale(.98);
+    transition: transform .18s ease;
+}
+
+.vr-logout-overlay.is-open .vr-logout-dialog {
+    transform: none;
+}
+
+.vr-logout-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-bottom: .9rem;
+    border-radius: 50%;
+    background: #eef4ff;
+    color: #1a66f0;
+}
+
+.vr-logout-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.vr-logout-dialog h2 {
+    margin: 0 0 .35rem;
+    font-size: 1.15rem;
+    line-height: 1.3;
+    color: #16233b;
+}
+
+.vr-logout-dialog p {
+    margin: 0 0 1.25rem;
+    color: #62718a;
+    font-size: .9rem;
+    line-height: 1.5;
+}
+
+.vr-logout-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .6rem;
+}
+
+.vr-logout-actions button {
+    padding: .62rem 1.1rem;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-family: inherit;
+    font-size: .86rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.vr-logout-cancel {
+    background: #eef3fb;
+    border-color: #dbe6f5;
+    color: #2c3e5a;
+}
+
+.vr-logout-cancel:hover {
+    background: #e2ebf9;
+}
+
+.vr-logout-confirm {
+    background: #e5484d;
+    border-color: #e5484d;
+    color: #fff;
+}
+
+.vr-logout-confirm:hover {
+    background: #cf3a3f;
+    border-color: #cf3a3f;
+}
+
+.vr-logout-actions button:focus-visible {
+    outline: 2px solid #1a66f0;
+    outline-offset: 2px;
+}
+
+body.vr-logout-open {
+    overflow: hidden;
+}
+
+@media (max-width: 420px) {
+    .vr-logout-actions button {
+        flex: 1 1 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vr-logout-overlay,
+    .vr-logout-dialog {
+        transition: none;
+    }
+}

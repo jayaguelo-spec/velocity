@@ -153,24 +153,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $v = function (string $key) use ($old): string {
     return (string) ($old[$key] ?? '');
 };
+
+// A server-side error decides which tab opens first, so the message is never hidden.
+// Every field that lives in the Account & Security tab belongs in this list.
+$accountErrorKeys = [
+    'email', 'username', 'password', 'confirm_password',
+    'license_no', 'emergency_contact', 'skill_level', 'preferred_bike',
+    'height_cm', 'medical_notes', 'captcha', 'consent', '_form',
+];
+$openAccount = false;
+foreach (array_keys($errors) as $key) {
+    if (in_array($key, $accountErrorKeys, true)
+        || strpos($key, 'answer_') === 0
+        || strpos($key, 'question_') === 0) {
+        $openAccount = true;
+        break;
+    }
+}
+
+// How many fields failed — decides whether the summary box shows at all.
+$errorCount = count($errors) - (isset($errors['_form']) ? 1 : 0);
+
+// Per-tab counts, so the user can see which tab still needs attention.
+$personalErrorKeys  = [
+    'id_number', 'first_name', 'middle_name', 'last_name', 'name_ext', 'name_ext_other',
+    'birthdate', 'gender', 'purok', 'barangay', 'municipality',
+    'province', 'country', 'zip_code',
+];
+$personalErrorCount = 0;
+$accountErrorCount  = 0;
+
+foreach (array_keys($errors) as $key) {
+    if ($key === '_form' || $key === '_honeypot') {
+        continue;
+    }
+
+    if (in_array($key, $personalErrorKeys, true)) {
+        $personalErrorCount++;
+    } else {
+        $accountErrorCount++;
+    }
+}
 ?>
-<?php page_start('Register — ' . $CONFIG['app']['name']); ?>
+<?php page_start('Register — ' . $CONFIG['app']['name'], 'auth-page register-page'); ?>
 <?php site_header('register'); ?>
 
 <main class="auth-main">
-    <section class="auth-hero">
-        <h1>Join the ride.<br><span>Ride protected.</span></h1>
-        <p>Create your Velocity Rides account to reserve bikes, track your trips and keep your rental records in one place.</p>
-        <ul>
-            <li><i class="fa-solid fa-shield-halved"></i><span>Your account is protected by a one-time code sent to your email.</span></li>
-            <li><i class="fa-solid fa-lock"></i><span>Sensitive details are encrypted before they reach the database.</span></li>
-            <li><i class="fa-solid fa-bicycle"></i><span>Book a mountain, road, electric or hybrid bike in minutes.</span></li>
+    <!-- Landscape intro band (this page shows the site header and footer) -->
+    <section class="auth-hero reg-intro">
+        <div class="reg-intro-copy">
+            <h1>Join the ride. <span>Ride protected.</span></h1>
+            <p>Create your Velocity Rides account to reserve bikes, track your trips and keep your rental records in one place.</p>
+        </div>
+        <ul class="reg-intro-points">
+            <li><i class="fa-solid fa-shield-halved"></i><span>One-time code sent to your email</span></li>
+            <li><i class="fa-solid fa-lock"></i><span>Sensitive details encrypted</span></li>
+            <li><i class="fa-solid fa-bicycle"></i><span>Book any bike in minutes</span></li>
         </ul>
     </section>
 
     <section class="card">
-        <h2>Create your account</h2>
-        <p class="card-sub">Fields marked <span class="text-danger">*</span> are required. Everything else is optional.</p>
+        <div class="reg-badge" aria-hidden="true"><i class="fa-solid fa-user-plus"></i></div>
+        <h2>Create Your <span class="reg-hl">Account</span></h2>
+        <p class="card-sub">Fill in the details below to register and get started.
+            Fields marked <span class="text-danger">*</span> are required.</p>
 
         <?php echo alert_box($errors['_form'] ?? null); ?>
         <?php if ($silent): ?>
@@ -186,7 +232,40 @@ $v = function (string $key) use ($old): string {
                 <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
             </div>
 
-            <div class="form-grid">
+            <!-- Validation summary — the server fills it in and js/register.js keeps it up to date -->
+            <div class="alert alert-error register-summary" id="register-summary" role="alert"<?php echo $errorCount > 0 ? '' : ' hidden'; ?>>
+                <span id="register-summary-text"><?php
+                    if ($errorCount > 0) {
+                        echo $errorCount === 1
+                            ? 'Please correct the highlighted field below.'
+                            : 'Please correct the highlighted fields below.';
+                    }
+                ?></span>
+            </div>
+
+            <!-- Two tabs — still ONE form and ONE submit -->
+            <div class="reg-tabs" role="tablist" aria-label="Registration sections">
+                <button type="button" role="tab" id="tab-personal"
+                        class="reg-tab <?php echo $openAccount ? '' : 'is-active'; ?>"
+                        aria-controls="panel-personal" aria-selected="<?php echo $openAccount ? 'false' : 'true'; ?>"
+                        data-panel="panel-personal">
+                    <i class="fa-solid fa-id-card" aria-hidden="true"></i> Personal Information
+                    <span class="reg-tab-count" data-tab-count="panel-personal"
+                          aria-hidden="true"<?php echo $personalErrorCount > 0 ? '' : ' hidden'; ?>><?php echo (int) $personalErrorCount; ?></span>
+                </button>
+                <button type="button" role="tab" id="tab-account"
+                        class="reg-tab <?php echo $openAccount ? 'is-active' : ''; ?>"
+                        aria-controls="panel-account" aria-selected="<?php echo $openAccount ? 'true' : 'false'; ?>"
+                        data-panel="panel-account">
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Account &amp; Security
+                    <span class="reg-tab-count" data-tab-count="panel-account"
+                          aria-hidden="true"<?php echo $accountErrorCount > 0 ? '' : ' hidden'; ?>><?php echo (int) $accountErrorCount; ?></span>
+                </button>
+            </div>
+
+            <div class="reg-panel form-grid <?php echo $openAccount ? '' : 'is-active'; ?>"
+                 id="panel-personal" role="tabpanel" aria-labelledby="tab-personal"
+                 <?php echo $openAccount ? 'hidden' : ''; ?>>
                 <div class="section-title">Identity</div>
 
                 <?php
@@ -203,7 +282,7 @@ $v = function (string $key) use ($old): string {
                     'required'    => true,
                     'value'       => $v('first_name'),
                     'error'       => $errors['first_name'] ?? null,
-                    'attrs'       => 'autocomplete="given-name"',
+                    'attrs'       => 'autocomplete="given-name" maxlength="' . (int) $SEED['name_max'] . '" data-counter="1"',
                     'extra_class' => 'name-field',
                     'data_label'  => 'First Name',
                 ]);
@@ -212,15 +291,19 @@ $v = function (string $key) use ($old): string {
                     'optional'    => true,
                     'value'       => $v('middle_name'),
                     'error'       => $errors['middle_name'] ?? null,
+                    'attrs'       => 'maxlength="' . (int) $SEED['name_max'] . '" data-counter="1"',
                     'extra_class' => 'name-field',
                     'data_label'  => 'Middle Name',
+                    'hint'        => 'Optional. If you have a middle initial instead of a middle name, type it as a name '
+                                     . '(for example <strong>D.</strong> or <strong>Dela Cruz</strong>). '
+                                     . '2 to ' . (int) $SEED['name_max'] . ' characters — letters only.',
                 ]);
 
                 echo form_field('last_name', 'Family Name', [
                     'required'    => true,
                     'value'       => $v('last_name'),
                     'error'       => $errors['last_name'] ?? null,
-                    'attrs'       => 'autocomplete="family-name"',
+                    'attrs'       => 'autocomplete="family-name" maxlength="' . (int) $SEED['name_max'] . '" data-counter="1"',
                     'extra_class' => 'name-field',
                     'data_label'  => 'Family Name',
                 ]);
@@ -230,10 +313,20 @@ $v = function (string $key) use ($old): string {
                     'type'        => 'select',
                     'value'       => $v('name_ext'),
                     'error'       => $errors['name_ext'] ?? null,
-                    'extra_class' => 'name-field',
-                    'data_label'  => 'Name Extension',
-                    'options'     => ['Jr.' => 'Jr.', 'Sr.' => 'Sr.', 'I' => 'I', 'II' => 'II', 'III' => 'III', 'IV' => 'IV', 'IX' => 'IX', 'X' => 'X'],
+                    'options'     => ['Jr.' => 'Jr.', 'Sr.' => 'Sr.', 'Other' => 'Other'],
                 ]);
+
+                // section 4.5 — "Other" opens this box. The Roman numerals are
+                // never added to the dropdown above; whatever is typed here is
+                // saved exactly as typed.
+                $extOtherHidden = $v('name_ext') !== 'Other';
+                echo '<div class="field" id="nameExtOtherField"' . ($extOtherHidden ? ' hidden' : '') . '>'
+                   . '<label for="name_ext_other">Specify Extension<span class="opt">optional</span></label>'
+                   . '<input type="text" id="name_ext_other" name="name_ext_other" maxlength="4"'
+                   . ' value="' . e(strtoupper($v('name_ext_other'))) . '"'
+                   . ' placeholder="I, II, III, IV, IX, X" autocomplete="off">'
+                   . '<div class="hint">Choose <strong>Other</strong> above and type one of: I, II, III, IV, IX, X.</div>'
+                   . '</div>';
 
                 echo form_field('birthdate', 'Birthdate', [
                     'required' => true,
@@ -293,6 +386,11 @@ $v = function (string $key) use ($old): string {
                 ]);
                 ?>
 
+            </div><!-- /panel-personal -->
+
+            <div class="reg-panel form-grid <?php echo $openAccount ? 'is-active' : ''; ?>"
+                 id="panel-account" role="tabpanel" aria-labelledby="tab-account"
+                 <?php echo $openAccount ? '' : 'hidden'; ?>>
                 <div class="section-title">Account</div>
                 <?php
                 echo form_field('email', 'Email Address', [
@@ -309,16 +407,19 @@ $v = function (string $key) use ($old): string {
                     'value'    => $v('username'),
                     'error'    => $errors['username'] ?? null,
                     'hint'     => $SEED['username_min'] . ' to ' . $SEED['username_max'] . ' characters, letters and numbers only, starting with a letter.',
-                    'attrs'    => 'autocomplete="username" data-check="1"',
+                    'attrs'    => 'autocomplete="username" data-check="1" minlength="' . (int) $SEED['username_min'] . '" maxlength="' . (int) $SEED['username_max'] . '"',
                 ]);
                 ?>
 
-                <div class="field full">
+                <div class="field">
                     <label for="password">Password<span class="req" aria-hidden="true">*</span></label>
-                    <input type="password" id="password" name="password"
-                           class="<?php echo isset($errors['password']) ? 'is-bad' : ''; ?>"
-                           required autocomplete="new-password"
-                           minlength="<?php echo (int) $SEED['password_min']; ?>" maxlength="64">
+                    <div class="pass-row">
+                        <input type="password" id="password" name="password"
+                               class="<?php echo isset($errors['password']) ? 'is-bad' : ''; ?>"
+                               required autocomplete="new-password"
+                               minlength="<?php echo (int) $SEED['password_min']; ?>" maxlength="64">
+                        <?php echo password_toggle('password'); ?>
+                    </div>
                     <div class="strength" id="strengthMeter" data-level="<?php echo e($strength); ?>">
                         <span class="bar"><span></span></span>
                         <span class="label"><?php echo e($strength); ?></span>
@@ -333,6 +434,7 @@ $v = function (string $key) use ($old): string {
                 echo form_field('confirm_password', 'Re-enter Password', [
                     'required' => true,
                     'type'     => 'password',
+                    'toggle'   => true,
                     'error'    => $errors['confirm_password'] ?? null,
                     'attrs'    => 'autocomplete="new-password"',
                 ]);
@@ -340,13 +442,25 @@ $v = function (string $key) use ($old): string {
 
                 <div class="section-title">Security questions</div>
                 <?php
-                $slot = 0;
-                foreach (seeded_questions() as $number => $question) {
-                    $slot++;
-                    echo form_field('answer_' . $number, $question, [
+                // Section 5 — the user picks three DIFFERENT questions from the bank.
+                // js/register.js hides a question from the other two dropdowns
+                // once it is chosen; php/validate.php refuses duplicates anyway.
+                for ($slot = 1; $slot <= 3; $slot++) {
+                    echo form_field('question_' . $slot, 'Question ' . $slot, [
                         'required' => true,
-                        'error'    => $errors['answer_' . $number] ?? null,
-                        'full'     => true,
+                        'type'     => 'select',
+                        'value'    => (string) ($old['question_' . $slot] ?? ''),
+                        'error'    => $errors['question_' . $slot] ?? null,
+                        'options'  => QUESTION_BANK,
+                        'hint'     => $slot === 1
+                            ? 'Each question can be used only once — a question you have already chosen disappears from the other two lists.'
+                            : '',
+                    ]);
+
+                    echo form_field('answer_' . $slot, 'Answer ' . $slot, [
+                        'required' => true,
+                        'value'    => (string) ($old['answer_' . $slot] ?? ''),
+                        'error'    => $errors['answer_' . $slot] ?? null,
                         'hint'     => 'Letters and spaces only, 2 to 50 characters. Not case sensitive.',
                     ]);
                 }
@@ -434,9 +548,12 @@ $v = function (string $key) use ($old): string {
                     <?php endif; ?>
                 </div>
 
-                <div class="field full">
-                    <button type="submit" class="btn" id="submitBtn">Create account</button>
-                </div>
+            </div><!-- /panel-account -->
+
+            <!-- one submit for both tabs, always visible -->
+            <div class="reg-actions">
+                <p class="reg-note">Both tabs are saved together &mdash; you can submit from either one.</p>
+                <button type="submit" class="btn" id="submitBtn">Create account</button>
             </div>
         </form>
 

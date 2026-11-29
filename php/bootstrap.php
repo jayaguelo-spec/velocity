@@ -5,7 +5,7 @@
  * Responsibilities, in order:
  *   1. load config (outside the web root) and the database
  *   2. send the security headers (protection 12)
- *   3. start a hardened session and enforce the seeded idle timeout (protection 6)
+ *   3. start a hardened session and enforce the idle timeout (protection 6)
  *   4. provide the small helpers the pages share (escaping, CSRF, session state)
  */
 
@@ -50,8 +50,23 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+/* ----------------------------------------------------------------
+ * 2b. A signed-in page must never come back from the browser cache.
+ *
+ * §8.4 — "After Log-out, the browser back button must not show a
+ * protected page." Destroying the session is what stops the server
+ * from answering, but the browser may still hold a cached copy of the
+ * HTML. While a session exists we therefore forbid caching, so after
+ * logout.php there is no copy left to show.
+ * ---------------------------------------------------------------- */
+if (!headers_sent() && !empty($_SESSION['user'])) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+}
+
 /**
- * Idle timeout: seeded minutes of silence log the user out.
+ * Idle timeout: 15 minutes of silence log the user out.
  * A timestamp is kept in the session, and the page is told when to warn
  * the user (one minute before the cut-off).
  */
@@ -61,11 +76,34 @@ function enforce_idle_timeout(array $seed): void
         return;
     }
 
-    $limit = $seed['idle_timeout_minutes'] * 60;
-    $last  = (int) ($_SESSION['last_activity'] ?? time());
+    /* §8.4 — seconds, so a demo can use a short timeout without changing
+       the official 15-minute value in php/seed.php. */
+    $limit = (int) ($seed['idle_timeout_seconds'] ?? ($seed['idle_timeout_minutes'] * 60));
+    /* The clock starts when the session does and is NOT pushed forward by
+       ordinary requests: clicking around the dashboard no longer buys more
+       time, so a short demo limit ends the session even while the user is
+       busy. Only the "Stay logged in" button extends it (?stay=1). */
+    if (empty($_SESSION['last_activity'])) {
+        $_SESSION['last_activity'] = time();
+    }
+
+    $last  = (int) $_SESSION['last_activity'];
 
     if ((time() - $last) > $limit) {
+        /* The user is logged out either way (protection 6). The only question
+           is where they land: a PUBLIC page (the home page) simply carries on
+           as a visitor — a landing page must never force the log-in form —
+           while a protected page sends them to the log-in with the reason. */
+        $publicPage = defined('PUBLIC_PAGE');
+
         $_SESSION = [];
+
+        if ($publicPage) {
+            session_regenerate_id(true);   // a fresh, empty, guest session
+            unset($_SESSION['user']);
+            return;
+        }
+
         if (ini_get('session.use_cookies')) {
             $p = session_get_cookie_params();
             setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
@@ -76,7 +114,12 @@ function enforce_idle_timeout(array $seed): void
         exit;
     }
 
-    $_SESSION['last_activity'] = time();
+    /* Only an explicit "Stay logged in" (reload with ?stay=1) restarts the
+       clock. Normal navigation — and the dashboard's polling refresh — does
+       not, which is what makes the fixed-length session demonstrable. */
+    if (isset($_GET['stay']) && !defined('SKIP_IDLE_REFRESH')) {
+        $_SESSION['last_activity'] = time();
+    }
 }
 
 enforce_idle_timeout($SEED);
@@ -132,11 +175,16 @@ function is_admin(): bool
     return ($_SESSION['user']['role'] ?? '') === 'admin';
 }
 
-/** Section 8.4 — a protected page shows nothing before the session check. */
-function require_login(): void
+/**
+ * Section 8.4 — a protected page shows nothing before the session check.
+ *
+ * @param string $redirect where a visitor is sent; pages inside a sub-folder
+ *                         pass their own relative path (e.g. '../login.php')
+ */
+function require_login(string $redirect = 'login.php'): void
 {
     if (!is_logged_in()) {
-        header('Location: login.php');
+        header('Location: ' . $redirect);
         exit;
     }
 }
@@ -169,4 +217,28 @@ function take_flash(string $key): ?string
     $message = $_SESSION['flash'][$key] ?? null;
     unset($_SESSION['flash'][$key]);
     return $message;
+}
+
+/**
+ * Section 8.4 — the page tells js/idle.js how long the idle timeout
+ * lasts, so the warning can appear one minute before the session dies.
+ * Nothing is printed for a visitor who is not signed in.
+ */
+function idle_meta(): string
+{
+    if (empty($_SESSION['user'])) {
+        return '';
+    }
+
+    $seed = seed_params();
+
+    $seconds = (int) ($seed['idle_timeout_seconds'] ?? ($seed['idle_timeout_minutes'] * 60));
+
+    /* Hand over what is actually left, not the full limit: the session clock
+       now runs from log-in, so a fresh page load must not restart the visible
+       countdown at $seconds again. */
+    $last = (int) ($_SESSION['last_activity'] ?? time());
+    $left = max(1, $seconds - (time() - $last));
+
+    return '<meta name="idle-limit" content="' . $left . '">';
 }

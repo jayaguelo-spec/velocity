@@ -14,6 +14,8 @@
 const SKILL_LEVELS    = ['Beginner', 'Intermediate', 'Advanced'];
 const PREFERRED_BIKES = ['Mountain', 'Road', 'Electric', 'Hybrid'];
 const NAME_EXTENSIONS = ['', 'Jr.', 'Sr.', 'Other'];
+/** The only values accepted when the user picks "Other" (section 4.5). */
+const NAME_EXTENSION_OTHER = ['I', 'II', 'III', 'IV', 'IX', 'X'];
 
 /**
  * Name rule set from section 4.5, applied to every name field.
@@ -46,7 +48,11 @@ function name_error(string $value, string $label, int $max, bool $required): str
         return 'Three consecutive identical letters are not allowed.';
     }
 
-    if (mb_strtoupper($value) === $value && mb_strlen($value) > 1) {
+    /* Not all capital letters — but a MIDDLE INITIAL is a single capital by
+       nature, so "D." or "J." is fine. The rule only applies from two letters
+       up (JUAN, DELA CRUZ are still refused). */
+    $letters = preg_replace('/[^A-Za-z]/', '', $value);
+    if (mb_strlen((string) $letters) > 1 && mb_strtoupper($value) === $value) {
         return 'Do not use all capital letters.';
     }
 
@@ -181,7 +187,6 @@ function validate_registration(array $post, array $seed, PDO $pdo): array
         'first_name'  => ['First Name',  true],
         'middle_name' => ['Middle Name', false],
         'last_name'   => ['Family Name', true],
-        'name_ext'    => ['Name Extension', false],
     ];
 
     foreach ($fields as $key => [$label, $required]) {
@@ -193,12 +198,32 @@ function validate_registration(array $post, array $seed, PDO $pdo): array
         $data[$key] = $value;
     }
 
-    // Name Extension: only the offered choices, plus whatever was typed for "Other".
-    if (!in_array($data['name_ext'], NAME_EXTENSIONS, true) && $data['name_ext'] !== '') {
-        if (!in_array($data['name_ext'], ['I', 'II', 'III', 'IV', 'IX', 'X'], true)) {
-            $errors['name_ext'] = 'Name Extension must be Jr., Sr., or a Roman numeral.';
+    /* Name Extension (section 4.5).
+       Jr. and Sr. come straight from the dropdown. "Other" opens a small text
+       box, and whatever Roman numeral the user typed is saved exactly as
+       typed. The Roman numerals are NOT added to the dropdown list. */
+    $ext      = trim((string) ($post['name_ext'] ?? ''));
+    $extOther = strtoupper(trim((string) ($post['name_ext_other'] ?? '')));
+    $data['name_ext'] = '';
+
+    if ($ext === '') {
+        // optional: nothing chosen is allowed
+    } elseif ($ext === 'Jr.' || $ext === 'Sr.') {
+        $data['name_ext'] = $ext;
+    } elseif ($ext === 'Other') {
+        if ($extOther === '') {
+            $errors['name_ext'] = 'Please type your name extension: I, II, III, IV, IX or X.';
+        } elseif (!in_array($extOther, NAME_EXTENSION_OTHER, true)) {
+            $errors['name_ext'] = 'Name Extension must be I, II, III, IV, IX or X.';
+        } else {
+            $data['name_ext'] = $extOther;
         }
+    } else {
+        $errors['name_ext'] = 'Name Extension must be Jr., Sr., or Other.';
     }
+
+    // The typed value is kept for redisplay when a later field fails.
+    $data['name_ext_other'] = $extOther;
 
     /* ---------------- Birthdate and age -------------------------- */
     $birthdate = trim($post['birthdate'] ?? '');
@@ -285,21 +310,39 @@ function validate_registration(array $post, array $seed, PDO $pdo): array
         $errors['confirm_password'] = 'Passwords do not match.';
     }
 
-    /* ---------------- Security answers (section 5) --------------- */
-    $data['answers'] = [];
-    foreach (seeded_questions() as $slot => $question) {
-        $key   = 'answer_' . $slot;
-        $value = trim($post[$key] ?? '');
+    /* ---------------- Security questions (section 5) ------------- */
+    // The user picks three DIFFERENT questions from the bank, one per slot.
+    $data['answers']   = [];
+    $data['questions'] = [];
+    $chosen            = [];
 
-        if ($value === '') {
-            $errors[$key] = 'This answer is required.';
-        } elseif (str_contains($value, '  ')) {
-            $errors[$key] = 'Double space is not allowed.';
-        } elseif (!preg_match('/^[A-Za-z ]{2,50}$/', $value)) {
-            $errors[$key] = 'Answers may contain letters and spaces only, 2 to 50 characters.';
+    for ($slot = 1; $slot <= 3; $slot++) {
+        $questionKey = 'question_' . $slot;
+        $answerKey   = 'answer_' . $slot;
+
+        $questionNo = trim((string) ($post[$questionKey] ?? ''));
+        $answer     = trim((string) ($post[$answerKey] ?? ''));
+
+        if ($questionNo === '') {
+            $errors[$questionKey] = 'Please choose a security question.';
+        } elseif (!ctype_digit($questionNo) || !isset(QUESTION_BANK[(int) $questionNo])) {
+            $errors[$questionKey] = 'Please choose a question from the list.';
+        } elseif (in_array((int) $questionNo, $chosen, true)) {
+            $errors[$questionKey] = 'Choose three different questions.';
+        } else {
+            $chosen[] = (int) $questionNo;
+            $data['questions'][$slot] = (int) $questionNo;
         }
 
-        $data['answers'][$slot] = $value;
+        if ($answer === '') {
+            $errors[$answerKey] = 'This answer is required.';
+        } elseif (str_contains($answer, '  ')) {
+            $errors[$answerKey] = 'Double space is not allowed.';
+        } elseif (!preg_match('/^[A-Za-z ]{2,50}$/', $answer)) {
+            $errors[$answerKey] = 'Answers may contain letters and spaces only, 2 to 50 characters.';
+        } elseif (isset($data['questions'][$slot])) {
+            $data['answers'][$data['questions'][$slot]] = $answer;
+        }
     }
 
     /* ---------------- Your system fields (section 4.2) ----------- */

@@ -1,0 +1,20 @@
+        <!-- Flash messages (kept when the hero was removed) -->
+        <?php if (isset($_SESSION['success']) || isset($_SESSION['error']) || !empty($db_error)): ?>
+        <div class="container home-alerts">            <!-- Flash messages -->
+            <?php if (isset($_SESSION['success'])): ?>
+                <div class="alert alert-success" id="success-alert">
+                    <span>&#10024; <?php echo htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?></span>
+                    <button class="alert-close">&times;</button>
+                </div>
+            <?php endif; ?>
+            <?php if (isset($_SESSION['error'])): ?>
+                <div class="alert alert-danger" id="error-alert">
+                    <span>&#9888;&#65039; <?php echo htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?></span>
+                    <button class="alert-close">&times;</button>
+                </div>
+            <?php endif; ?>
+            <?php if (!empty($db_error)): ?>
+                <div class="alert alert-danger">
+                    <span>&#9888;&#65039; The fleet could not be loaded right now. Please try again later.</span>
+                </div>
+            <?php endif; ?>

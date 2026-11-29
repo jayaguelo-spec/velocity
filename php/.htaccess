@@ -1,0 +1,8 @@
+# ---------------------------------------------------------------
+# protection 11 — nothing in php/ is a page.
+#
+# Every file here is included by a page at the project root, so a
+# browser has no reason to request one. Opening
+# /php/log.php or /php/otp.php directly is refused.
+# ---------------------------------------------------------------
+Require all denied

@@ -4,7 +4,8 @@
  *
  * - Credentials come from the config file outside the web root.
  * - Every query in this project uses prepared statements (protection 1).
- * - On first run it creates the database and installs the schema files.
+ * - On first run it creates the database and installs the schema files
+ *   (base tables, the section 4 migration, then the security tables).
  */
 
 require_once __DIR__ . '/config_loader.php';
@@ -52,6 +53,14 @@ try {
     $baseSchema = dirname(__DIR__) . '/database/schema.sql';
     if ($freshInstall && is_file($baseSchema)) {
         $pdo->exec(file_get_contents($baseSchema));
+    }
+
+    // Section 4 migration — id_number, username, role, licence and the rest.
+    // One-time ADD COLUMN statements, so a fresh install must run it before
+    // any page tries to read those columns. Existing databases skip it.
+    $migration = dirname(__DIR__) . '/database/migrate_cp2.sql';
+    if ($freshInstall && is_file($migration)) {
+        $pdo->exec(file_get_contents($migration));
     }
 
     // Security tables — CREATE TABLE IF NOT EXISTS, safe to run every boot.
