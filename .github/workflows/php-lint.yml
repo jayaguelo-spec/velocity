@@ -1,0 +1,33 @@
+name: PHP syntax check
+
+# A broken PHP file must never reach main. Every push and pull request runs
+# php -l over the whole project; the job fails on the first file that does
+# not parse. There is no Composer here, so there is nothing to install.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.0
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.0'
+          coverage: none
+
+      - name: Lint every PHP file
+        run: |
+          set -e
+          count=0
+          while IFS= read -r file; do
+            php -l "$file" > /dev/null
+            count=$((count + 1))
+          done < <(find . -name '*.php' -not -path './vendor/*' | sort)
+          echo "$count PHP files parsed without errors."
