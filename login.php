@@ -62,6 +62,25 @@ function ui_failures_clear(string $username): void
     unset($_SESSION['login_failures_by_user'][$key]);
 }
 
+/**
+ * §8.2 — how many tries are left before the next lock.
+ *
+ * The lockout tiers fire on the 3rd, 6th and 9th consecutive failure
+ * (LOCKOUT_THRESHOLDS in php/lockout.php), so every completed group of three
+ * wrong passwords ends in a lock: 1st failure = 2 left, 2nd = 1 left, 3rd =
+ * locked. After the lock expires the account gets three fresh tries.
+ */
+function ui_attempts_left(int $failures): int
+{
+    if ($failures <= 0) {
+        return 3;
+    }
+
+    $used = $failures % 3;
+
+    return $used === 0 ? 3 : 3 - $used;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify($pdo);
 
@@ -85,10 +104,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!captcha_check((string) ($_POST['captcha'] ?? ''))) {
             // Section 7 "your call": a failed captcha counts toward the IP
             // counter only, so a bot cannot lock an account it cannot name.
+            // It is NOT a wrong password: counting it here used to eat one of
+            // the three tries, so the "2 attempts left" counter could jump or
+            // never appear at all.
             $errors['captcha'] = 'The characters you typed do not match the image.';
             log_event($pdo, 'CAPTCHA_FAILED', $typed, null, 'Log-in captcha');
-            $_SESSION['login_failures'] = ui_failures() + 1;
-            ui_failures_bump($typed);
             ip_register_failure($pdo, $ip, $SEED);
         } elseif ($typed === '') {
             $errors['username'] = 'Username is required.';
@@ -255,7 +275,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $_SESSION['user_id']       = $user['id'];
                         $_SESSION['user_name']     = $fullName;
                         $_SESSION['user_email']    = $user['email'];
-                        $_SESSION['last_activity'] = time();
+                        /* §8.4 — the idle clock must start when the user is
+                           finally INSIDE the system (the dashboard), not on
+                           the log-in form itself. Typing the password and the
+                           OTP code must not eat into the session, so the
+                           timestamp is cleared here and php/bootstrap.php
+                           stamps it on the first page load after this
+                           redirect (10 s demo / 15 min official). */
+                        unset($_SESSION['last_activity']);
 
                         unset($_SESSION['login_pending'], $_SESSION['login_failures'], $_SESSION['login_last_username']);
 
@@ -282,21 +309,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$lastTyped  = $typed !== '' ? $typed : (string) ($_SESSION['login_last_username'] ?? '');
-$failCount  = $lastTyped !== '' ? login_failure_count($pdo, $lastTyped) : 0;
-$showForgot = max(ui_failures(), $failCount) >= $SEED['fails_before_forgot'];
+$lastTyped   = $typed !== '' ? $typed : (string) ($_SESSION['login_last_username'] ?? '');
+$lastAccount = $lastTyped !== '' ? find_account($pdo, $lastTyped) : null;
+$failCount   = $lastTyped !== '' ? login_failure_count($pdo, $lastTyped) : 0;
+$showForgot  = max(ui_failures(), $failCount) >= $SEED['fails_before_forgot'];
 
 /* §8.3 — the countdown must survive a reload. Rather than trusting the session,
    ask the database how long is really left on this account's lock, so a page
    refresh (or clearing cookies) still shows the true remaining seconds and
    keeps the Log-in button and the register link disabled. */
-if ($lockLeft === 0 && $lastTyped !== '') {
-    $lockedAccount = find_account($pdo, $lastTyped);
-
-    if ($lockedAccount !== null) {
-        $lockLeft = (int) $lockedAccount['lock_left'];
-    }
+if ($lockLeft === 0 && $lastAccount !== null) {
+    $lockLeft = (int) $lastAccount['lock_left'];
 }
+
+/* §8.2 — how many tries are left before the next lock. For a registered name
+   the number comes from the account row itself (failed_attempts), so a reload,
+   a second tab or a cleared cookie cannot reset it; for a name that is not
+   registered it comes from the per-name session counter, so an unknown name
+   never reveals that it does not exist. */
+$usedTries = $lastAccount !== null
+    ? (int) $lastAccount['failed_attempts']
+    : ui_failures_for($lastTyped);
+$leftTries = ui_attempts_left($usedTries);
 ?>
 <?php page_start('Log-in — ' . $CONFIG['app']['name']); ?>
 <?php site_header('login'); ?>
@@ -452,8 +486,18 @@ if ($lockLeft === 0 && $lastTyped !== '') {
         <?php echo alert_box($error); ?>
 
         <?php if ($lockLeft > 0): ?>
+            <?php
+            /* §8.3 — name the whole tier, not just what is left. Without this
+               the banner said "Try again in 5 second(s)" whenever the user
+               re-submitted near the end of the lock, and it looked as if the
+               tier-1 lock were five seconds long instead of fifteen. */
+            $lockTier  = max(1, (int) ($lastAccount['lock_tier'] ?? 1));
+            $lockTotal = max((int) $lockLeft, (int) lockout_seconds($lockTier, $SEED));
+            ?>
             <div class="alert alert-error" id="lockBanner" data-seconds="<?php echo (int) $lockLeft; ?>">
-                Too many failed attempts. Try again in <strong id="lockCountdown"><?php echo (int) $lockLeft; ?></strong> second(s).
+                Too many wrong passwords &mdash; your account is locked for
+                <strong><?php echo (int) $lockTotal; ?> seconds</strong>.
+                Try again in <strong id="lockCountdown"><?php echo (int) $lockLeft; ?></strong> second(s).
             </div>
         <?php endif; ?>
 
@@ -473,35 +517,31 @@ if ($lockLeft === 0 && $lastTyped !== '') {
 
         <?php
         /* §8.2 — a VISIBLE attempt counter (display only; the lockout itself is
-           still the database rule in php/lockout.php). It shows how many times
-           the password has been wrong so far and how many tries are left
-           before the account locks (3 consecutive failures = tier 1). */
-        $tries = min(3, ui_failures_for($lastTyped));
-        /* After the third wrong attempt the counter has done its job: it is
-           hidden and cleared, so the next attempt starts again at one instead
-           of sitting on "3 attempts" forever. The real lockout (where the
-           account exists) is still the database rule in php/lockout.php and
-           shows its own "account locked" banner. */
-        if ($tries >= 3) {
-            ui_failures_clear($lastTyped);
-            $tries = 0;
-        }
-        /* Only right after a failed attempt that produced a red alert — never on
-           a plain reload, a successful log-in or a logged-out page, so the
-           counter cannot linger once the password is finally accepted. */
-        if ($lockLeft === 0 && $tries > 0
-            && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
-            && is_string($error) && $error !== ''):
-            $leftTries = max(0, 3 - $tries);
+           still the database rule in php/lockout.php). After the first wrong
+           password it says "2 attempts left", after the second "1 attempt
+           left", and the third one locks the account and replaces this meter
+           with the countdown banner above. */
+        $dotsOn = 3 - $leftTries;
+
+        /* The meter belongs to a REAL account: the number is read from that
+           account row, so it survives a reload, a new tab or a cleared cookie
+           — a plain GET shows it too. It is hidden while the account is
+           already locked (the banner takes over), when nothing has been typed
+           yet, and when the typed name has no account row at all: there is
+           nothing to lock, so there is nothing to count. */
+        if ($lockLeft === 0 && $lastAccount !== null && $leftTries < 3):
         ?>
         <div class="try-meter" role="status">
             <span class="try-meter-label">Wrong password</span>
             <span class="try-dots" aria-hidden="true">
-                <?php for ($dot = 1; $dot <= 3; $dot++): ?><i class="<?php echo $dot <= $tries ? 'is-on' : ''; ?>"></i><?php endfor; ?>
+                <?php for ($dot = 1; $dot <= 3; $dot++): ?><i class="<?php echo $dot <= $dotsOn ? 'is-on' : ''; ?>"></i><?php endfor; ?>
             </span>
             <span class="try-meter-text">
-                <?php echo (int) $tries; ?> attempt<?php echo $tries === 1 ? '' : 's'; ?>
-                <?php if ($leftTries > 0): ?>&middot; <?php echo (int) $leftTries; ?> left before lock<?php else: ?>&middot; next one locks the account<?php endif; ?>
+                <?php if ($leftTries === 1): ?>
+                    <strong>1</strong> attempt left &middot; the next wrong password locks the account
+                <?php else: ?>
+                    <strong><?php echo (int) $leftTries; ?></strong> attempts left before the account locks
+                <?php endif; ?>
             </span>
         </div>
         <?php endif; ?>

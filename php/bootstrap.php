@@ -79,30 +79,22 @@ function enforce_idle_timeout(array $seed): void
     /* §8.4 — seconds, so a demo can use a short timeout without changing
        the official 15-minute value in php/seed.php. */
     $limit = (int) ($seed['idle_timeout_seconds'] ?? ($seed['idle_timeout_minutes'] * 60));
-    /* The clock starts when the session does and is NOT pushed forward by
-       ordinary requests: clicking around the dashboard no longer buys more
-       time, so a short demo limit ends the session even while the user is
-       busy. Only the "Stay logged in" button extends it (?stay=1). */
-    if (empty($_SESSION['last_activity'])) {
-        $_SESSION['last_activity'] = time();
+    /* §8.4 — the clock starts on the FIRST page the user sees after the
+       log-in redirect (admin panel, dashboard or the customer home page),
+       never on the log-in form or on the OTP step. */
+    $last = (int) ($_SESSION['last_activity'] ?? 0);
+
+    if ($last === 0) {
+        $_SESSION['last_activity'] = $last = time();
     }
 
-    $last  = (int) $_SESSION['last_activity'];
-
     if ((time() - $last) > $limit) {
-        /* The user is logged out either way (protection 6). The only question
-           is where they land: a PUBLIC page (the home page) simply carries on
-           as a visitor — a landing page must never force the log-in form —
-           while a protected page sends them to the log-in with the reason. */
-        $publicPage = defined('PUBLIC_PAGE');
-
+        /* §8.4 / protection 6 — the session is over. Wherever the user is
+           standing (dashboard, admin panel or the public home page) they are
+           sent back to the log-in form with the reason, so the end of the
+           session is always visible — that is what the demo shows. A visitor
+           who never signed in never reaches this branch. */
         $_SESSION = [];
-
-        if ($publicPage) {
-            session_regenerate_id(true);   // a fresh, empty, guest session
-            unset($_SESSION['user']);
-            return;
-        }
 
         if (ini_get('session.use_cookies')) {
             $p = session_get_cookie_params();
@@ -119,6 +111,23 @@ function enforce_idle_timeout(array $seed): void
        not, which is what makes the fixed-length session demonstrable. */
     if (isset($_GET['stay']) && !defined('SKIP_IDLE_REFRESH')) {
         $_SESSION['last_activity'] = time();
+
+        /* One-shot: take ?stay=1 back out of the address bar. Otherwise a
+           later refresh — or any link that keeps the query string — would
+           restart the clock again and the session would never end, which is
+           exactly what §8.4 forbids. */
+        if (!headers_sent() && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            $query = $_GET;
+            unset($query['stay']);
+
+            $clean = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
+            if ($query) {
+                $clean .= '?' . http_build_query($query);
+            }
+
+            header('Location: ' . $clean);
+            exit;
+        }
     }
 }
 
@@ -226,7 +235,10 @@ function take_flash(string $key): ?string
  */
 function idle_meta(): string
 {
-    if (empty($_SESSION['user'])) {
+    /* No countdown before the clock has started: a visitor who is not signed
+       in, and a signed-in user still on the public home page, must not be
+       timed yet (§8.4 — the countdown belongs to the dashboard). */
+    if (empty($_SESSION['user']) || empty($_SESSION['last_activity'])) {
         return '';
     }
 
