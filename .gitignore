@@ -28,3 +28,11 @@ _tmp/
 __pycache__/
 *.pyc
 .qodo/
+
+# Scratch notes, one-off scripts and generated previews
+docs/_*.py
+docs/_*.json
+docs/_*.png
+_*.txt
+_*.html
+.ptc-repl-*.js
