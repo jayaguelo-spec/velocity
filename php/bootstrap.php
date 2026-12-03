@@ -34,6 +34,10 @@ if (!headers_sent()) {
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
+    /* PHP adds X-Powered-By: PHP/8.0.30 on its own, which tells an attacker
+       exactly which version to look up. It is removed here; the matching
+       expose_php = Off in php.ini is documented in DOCUMENTATION.md. */
+    header_remove('X-Powered-By');
 }
 
 /* ----------------------------------------------------------------
