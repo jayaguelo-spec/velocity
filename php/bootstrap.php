@@ -34,6 +34,9 @@ if (!headers_sent()) {
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
+    /* Nothing in the system asks for a location, a camera or a microphone,
+       so the browser is told those APIs are closed to every page. */
+    header('Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=()');
     /* PHP adds X-Powered-By: PHP/8.0.30 on its own, which tells an attacker
        exactly which version to look up. It is removed here; the matching
        expose_php = Off in php.ini is documented in DOCUMENTATION.md. */
