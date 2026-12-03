@@ -137,6 +137,11 @@ function age_from_birthdate(string $birthdate): int
     if (!$date) {
         return -1;
     }
+    /* createFromFormat() keeps the CURRENT time on the date it builds, while
+       'today' is midnight. On a birthday that made the rider one year younger
+       for the rest of the day, so an 18th birthday was still refused. Both
+       sides are compared at midnight. */
+    $date->setTime(0, 0, 0);
     $today = new DateTime('today');
     if ($date > $today) {
         return -2;                      // in the future
