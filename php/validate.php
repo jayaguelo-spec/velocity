@@ -56,11 +56,19 @@ function name_error(string $value, string $label, int $max, bool $required): str
         return 'Do not use all capital letters.';
     }
 
+    /* Title Case, and every part of a compound name starts with a capital:
+       O'Brien and Cruz-Reyes are real names and must not be refused, while
+       "jay", "JUAN" and "Maria clara" still are. */
     foreach (explode(' ', $value) as $word) {
         if ($word === '') {
             continue;
         }
-        $expected = mb_strtoupper(mb_substr($word, 0, 1)) . mb_strtolower(mb_substr($word, 1));
+        $expected = preg_replace_callback(
+            '/[A-Za-z]+/',
+            static fn (array $part): string => mb_strtoupper(mb_substr($part[0], 0, 1))
+                . mb_strtolower(mb_substr($part[0], 1)),
+            $word
+        );
         if ($word !== $expected) {
             return "First letter of your name must be capital.";
         }
