@@ -16,6 +16,14 @@ require_once __DIR__ . '/php/captcha.php';
 
 $code = captcha_new();
 
+/* One stray byte in front of the picture (a byte-order mark saved by an
+   editor, a warning printed by an include) is enough to make the browser
+   show a broken image instead of the puzzle, so any buffer that is already
+   open is thrown away before the PNG starts. */
+while (ob_get_level() > 0) {
+    ob_end_clean();
+}
+
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
